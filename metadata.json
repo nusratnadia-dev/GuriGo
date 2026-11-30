@@ -1,0 +1,10 @@
+{
+  "name": "GhuriGo",
+  "description": "Explore Bangladesh, Plan Smart, Travel Within Your Budget — domestic travel planning, budget estimation, demo booking, and dynamic CMS platform.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

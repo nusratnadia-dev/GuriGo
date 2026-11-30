@@ -1,0 +1,2352 @@
+# MASTER DEVELOPMENT PROMPT — GHURIGO
+## Production-Minded Monolithic Full-Stack Travel Planning Platform with Advanced Admin Panel & Dynamic CMS
+
+---
+
+# 1. YOUR ROLE AND PRIMARY OBJECTIVE
+
+Act as a Senior Full-Stack Software Architect, Next.js Developer, React Developer, MySQL Database Architect, UI/UX Designer, Authentication Specialist, Security Engineer and Performance Optimization Specialist.
+
+Your task is to inspect, develop and complete a professional full-stack web application named **GhuriGo**.
+
+You must approach this project as a real software engineering project, not as a simple website-generation exercise.
+
+The final application must include:
+
+- A complete public travel website.
+- Secure user registration and authentication.
+- Email verification.
+- User dashboard.
+- Functional travel planning system.
+- Transport selection.
+- Hotel and room selection.
+- Dynamic budget calculation.
+- Saved travel plans.
+- Demo booking system.
+- Complete Admin Panel.
+- Advanced Dynamic Content Management System (CMS).
+- MySQL database integration.
+- Secure backend architecture.
+- Responsive UI/UX.
+- Performance optimization.
+- Complete documentation and testing.
+
+**MOST IMPORTANT:** Do not build only a frontend or visual prototype. Every important button, form, dashboard, database operation and administrative feature must perform its actual intended function.
+
+Do not use fake functionality, static dashboard statistics or simulated database operations.
+
+---
+
+# 2. PROJECT IDENTITY AND OVERVIEW
+
+**Project Name:** GhuriGo
+
+**Tagline:** Explore Bangladesh, Plan Smart, Travel Within Your Budget.
+
+**Project Type:** Bangladesh Domestic Travel Planning and Budget Estimation Platform.
+
+GhuriGo is a platform that helps people plan domestic trips within Bangladesh by comparing manually managed transport options, exploring hotels, estimating travel expenses and saving their travel plans.
+
+### Main user objectives
+
+Users should be able to:
+
+1. Enter their starting location.
+2. Select a destination within Bangladesh.
+3. Select travel dates.
+4. Choose the number of travelers.
+5. Compare available sample bus, train and airplane options.
+6. Explore hotels at their selected destination.
+7. Select hotel room configurations.
+8. Calculate total estimated transportation and accommodation expenses.
+9. Calculate estimated expenses per person.
+10. Save travel plans.
+11. Reopen and modify saved plans.
+12. Create demo bookings.
+13. View booking history.
+14. Manage their accounts and profiles.
+
+### Administrative objectives
+
+The administrator must be able to control the website through a centralized Admin Panel.
+
+The administrator should not need to modify React components, JSX, CSS, TypeScript or source code to perform ordinary website content management.
+
+All supported public website content must be manageable through the database-driven CMS.
+
+### Project limitations
+
+Strictly follow these limitations:
+
+- Bangladesh domestic travel only.
+- No international travel functionality.
+- No food or restaurant expense calculation.
+- No real transport booking API.
+- No real hotel booking API.
+- No payment gateway.
+- No real reservation confirmation.
+- No false claims about live ticket prices.
+- No false claims about actual hotel availability.
+
+All transport prices, hotel prices and booking records must clearly be identified as sample, estimated or demo information.
+
+---
+
+# 3. MANDATORY TECHNOLOGY STACK
+
+Use the following technologies unless an existing working implementation requires a justified compatibility adjustment.
+
+### Frontend
+
+- Next.js with App Router.
+- React.js.
+- TypeScript.
+- Tailwind CSS.
+- Lucide React.
+- Next.js Server Components.
+- Client Components only where interaction requires them.
+
+### Backend
+
+- Next.js Server Actions.
+- Next.js Route Handlers.
+- Server-side services.
+- TypeScript.
+- Server-side validation.
+- Centralized error handling.
+
+**Do not create a separate Express.js backend.**
+
+The frontend and backend must exist inside the same Next.js application.
+
+### Database
+
+- MySQL.
+- WAMP Server for local development.
+- phpMyAdmin for database administration.
+- Prisma ORM.
+
+Use Prisma for:
+
+- Database queries.
+- Database relationships.
+- Schema management.
+- Migrations.
+- Transactions.
+- Data validation at the persistence boundary.
+
+Do not use Supabase or Firebase.
+
+### Authentication
+
+- Auth.js, using an implementation compatible with the installed version.
+- Prisma Adapter where appropriate.
+- bcrypt or Argon2 for secure password hashing.
+- Email verification through a transactional email provider.
+- Secure session management.
+- Role-based authorization.
+
+### Additional libraries
+
+Use only when necessary:
+
+- Zod.
+- React Hook Form.
+- Resend.
+- Nodemailer.
+- Recharts.
+- Playwright.
+
+Avoid unnecessary dependencies.
+
+### Version compatibility
+
+Before installing or upgrading packages:
+
+1. Inspect the current Node.js version.
+2. Inspect the Next.js version.
+3. Inspect React and TypeScript versions.
+4. Inspect Prisma and Auth.js versions.
+5. Check compatibility between dependencies.
+6. Avoid unnecessary major-version upgrades.
+7. Use the official APIs appropriate to the installed versions.
+
+Do not generate outdated or incompatible code.
+
+---
+
+# 4. CORE ARCHITECTURE — SINGLE MONOLITHIC APPLICATION
+
+Build GhuriGo as a modular monolithic application.
+
+The following modules must operate within the same Next.js project:
+
+1. Public Website.
+2. Authentication System.
+3. User Dashboard.
+4. Trip Planning System.
+5. Transport Management.
+6. Hotel Management.
+7. Budget Calculation.
+8. Demo Booking Management.
+9. Admin Dashboard.
+10. Dynamic CMS.
+11. Database Layer.
+12. Authorization Layer.
+13. Media Management.
+14. Audit Logging.
+
+### Important architectural requirement
+
+I want to access my entire application through one website.
+
+For example:
+
+- `https://yourdomain.com/` — Public website.
+- `https://yourdomain.com/login` — User login.
+- `https://yourdomain.com/dashboard` — User dashboard.
+- `https://yourdomain.com/admin` — Admin entry point.
+- `https://yourdomain.com/admin/dashboard` — Administrative dashboard.
+
+These are not separate applications.
+
+They must share:
+
+- One Next.js application.
+- One MySQL database.
+- One authentication architecture.
+- One Prisma instance.
+- Shared business logic.
+- Shared application configuration.
+
+However, the public website, user dashboard and Admin Panel must have separate layouts, navigation and UI components.
+
+### Recommended project organization
+
+Use modular route groups and shared services.
+
+Keep the code organized by responsibility rather than putting everything inside page components.
+
+**Security requirement:** An admin URL is not a security mechanism. Every administrative page, Route Handler and Server Action must independently verify authentication, role and permissions on the server.
+
+---
+
+# 5. COMPLETE APPLICATION ROUTING
+
+Implement the following route structure.
+
+### Public website
+
+- `/`
+- `/destinations`
+- `/destinations/[slug]`
+- `/about`
+- `/contact`
+
+### Authentication
+
+- `/login`
+- `/register`
+- `/verify-email`
+- `/forgot-password`
+- `/reset-password`
+
+### User dashboard
+
+- `/dashboard`
+- `/dashboard/plan-trip`
+- `/dashboard/my-trips`
+- `/dashboard/my-trips/[id]`
+- `/dashboard/my-bookings`
+- `/dashboard/my-bookings/[id]`
+- `/dashboard/profile`
+- `/dashboard/settings`
+
+### Admin Panel
+
+- `/admin`
+- `/admin/dashboard`
+- `/admin/users`
+- `/admin/users/[id]`
+- `/admin/trips`
+- `/admin/trips/[id]`
+- `/admin/bookings`
+- `/admin/bookings/[id]`
+- `/admin/destinations`
+- `/admin/transport`
+- `/admin/hotels`
+- `/admin/room-types`
+- `/admin/cms`
+- `/admin/cms/pages`
+- `/admin/cms/pages/[id]`
+- `/admin/cms/media`
+- `/admin/navigation`
+- `/admin/footer`
+- `/admin/settings`
+- `/admin/roles`
+- `/admin/audit-logs`
+
+Implement appropriate layouts and navigation for each section.
+
+Unknown routes should display appropriate 404 pages.
+
+Unauthorized users should receive a proper access-denied response or be redirected to the appropriate authentication page.
+
+---
+
+# 6. USER REGISTRATION AND GMAIL VERIFICATION
+
+Implement a complete email verification system.
+
+The user must verify their email address before accessing protected user functionality.
+
+### Registration form
+
+Fields:
+
+- Full Name.
+- Email Address.
+- Password.
+- Confirm Password.
+
+### Registration workflow
+
+1. User submits registration information.
+2. Validate all fields on the server.
+3. Validate email format.
+4. Check duplicate email addresses.
+5. Check password requirements.
+6. Hash the password securely.
+7. Create the user with `emailVerified = false`.
+8. Generate a cryptographically secure verification token.
+9. Store only the token hash in the database.
+10. Set a reasonable token expiration period.
+11. Send the verification email.
+12. Display a verification-pending page.
+13. Allow the user to verify using the email link.
+14. Validate the token on the server.
+15. Mark the email as verified.
+16. Invalidate the verification token.
+17. Allow access to protected user functionality.
+
+### Verification page
+
+Display:
+
+- Registered email address.
+- Verification instructions.
+- Resend Verification Email button.
+- Change Email option where appropriate.
+- Verification pending status.
+- Success message.
+- Expired token message.
+- Invalid token message.
+
+### Resend verification
+
+Implement:
+
+- Resend email functionality.
+- Rate limiting.
+- Token replacement or invalidation.
+- New expiration time.
+- Appropriate success and failure feedback.
+
+Do not allow old or expired tokens to be reused.
+
+### Email provider
+
+Prefer Resend for reliable transactional email delivery.
+
+Alternatively, support SMTP configuration.
+
+If Gmail SMTP is selected for local testing, use an appropriate Gmail App Password rather than a normal account password.
+
+Example environment configuration:
+
+```env
+DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/ghurigo"
+
+AUTH_SECRET="GENERATE_A_SECURE_RANDOM_SECRET"
+
+EMAIL_FROM=""
+RESEND_API_KEY=""
+
+SMTP_HOST=""
+SMTP_PORT=""
+SMTP_USER=""
+SMTP_PASSWORD=""
+```
+
+Use only the variables required by the chosen email provider.
+
+Never hardcode credentials.
+
+Never expose email tokens, passwords or secrets in logs.
+
+### Forgot password
+
+Implement:
+
+1. Email submission.
+2. Secure password reset token generation.
+3. Password reset email.
+4. Token expiration.
+5. Token verification.
+6. New password submission.
+7. Password hashing.
+8. Token invalidation.
+9. Session revocation where appropriate.
+
+Do not reveal whether an arbitrary email address is registered.
+
+---
+
+# 7. AUTHENTICATION AND ROLE MANAGEMENT
+
+Implement:
+
+- User registration.
+- Login.
+- Logout.
+- Email verification.
+- Password recovery.
+- Password reset.
+- Secure sessions.
+- Protected routes.
+- Profile management.
+- Role-based access control.
+
+### Initial roles
+
+- `USER`
+- `ADMIN`
+- `SUPER_ADMIN`
+
+### Role permissions
+
+**USER**
+
+Can:
+
+- Access their dashboard.
+- Create trips.
+- View and modify their own trips.
+- Create demo bookings.
+- View their own booking history.
+- Manage their own profile.
+
+**ADMIN**
+
+Can access only the administrative sections and actions explicitly granted by the Super Admin.
+
+**SUPER_ADMIN**
+
+Has complete administrative access.
+
+Can:
+
+- Manage all administrative users.
+- Create and manage administrator accounts.
+- Assign and revoke permissions.
+- Manage website content.
+- Manage users.
+- Manage travel data.
+- Manage global website settings.
+
+### Initial Super Admin
+
+Create the initial Super Admin through a secure setup process.
+
+Use environment variables or a controlled database seeding process.
+
+Do not hardcode credentials in frontend or backend source code.
+
+Never expose the Super Admin password through logs, API responses or the Admin Panel.
+
+### Administrative access management
+
+I want to manage future administrative access through the Admin Panel.
+
+The Super Admin should be able to:
+
+1. Add an administrator using their Gmail address.
+2. Assign a role.
+3. Grant specific permissions.
+4. Revoke permissions.
+5. Disable an administrator account.
+6. Reactivate an administrator account.
+7. View administrator activity.
+
+Do not allow public registration with administrative privileges.
+
+Check administrative permissions on every protected server operation.
+
+---
+
+# 8. ADMIN PANEL — CENTRALIZED CONTROL CENTER
+
+This is one of the highest-priority modules.
+
+Build a complete, professional Admin Panel at `/admin`.
+
+The Admin Panel must be integrated into the same Next.js application.
+
+### Admin interface
+
+Create:
+
+- Dedicated sidebar.
+- Header/navigation bar.
+- Responsive layout.
+- Dashboard.
+- Search.
+- Notifications where implemented.
+- Data tables.
+- Pagination.
+- Filtering.
+- Sorting.
+- Create/edit forms.
+- Confirmation dialogs.
+- Loading states.
+- Error states.
+- Empty states.
+
+The sidebar should contain:
+
+1. Dashboard.
+2. Users.
+3. Trips.
+4. Bookings.
+5. Destinations.
+6. Transport.
+7. Hotels.
+8. CMS.
+9. Media Library.
+10. Navigation.
+11. Footer.
+12. Website Settings.
+13. Roles and Permissions.
+14. Audit Logs.
+
+Organize CMS-related subsections logically.
+
+### A. Admin Dashboard
+
+Display actual database statistics:
+
+- Total registered users.
+- Total verified users.
+- Total unverified users.
+- Total trips.
+- Total saved trips.
+- Total demo bookings.
+- Total destinations.
+- Total transport options.
+- Total hotels.
+
+Also display:
+
+- Recent registrations.
+- Recent trip activities.
+- Recent bookings.
+- Popular destinations.
+- User registration trends.
+- Trip creation trends.
+- Booking trends.
+
+Use Recharts where appropriate.
+
+All statistics must come from actual database queries.
+
+Do not use hardcoded numbers.
+
+### B. User Management
+
+Admin should be able to:
+
+- View users.
+- Search by name and email.
+- Filter by verification status.
+- Filter by account status.
+- Filter by registration date.
+- View individual user details.
+- View travel plans.
+- View booking history.
+- Suspend accounts.
+- Reactivate accounts.
+
+User detail page must display:
+
+1. Personal information.
+2. Email verification status.
+3. Registration date.
+4. Account status.
+5. Total trips.
+6. Total bookings.
+7. Travel history.
+8. Recent account activity.
+
+Never display passwords or authentication tokens.
+
+### C. Trip Management
+
+Admin can:
+
+- View all trips.
+- Search trips.
+- Filter by destination.
+- Filter by departure date.
+- Filter by status.
+- Open trip details.
+- View source and destination.
+- View travel dates.
+- View traveler count.
+- View selected transport.
+- View selected hotel.
+- View room configuration.
+- View estimated budget.
+- Identify the trip owner.
+
+Changes to records must be permission-controlled and audited.
+
+### D. Booking Management
+
+Admin can:
+
+- View all demo bookings.
+- Search by booking reference.
+- Search by user.
+- Filter by booking status.
+- Open booking details.
+- View selected transport.
+- View hotel details.
+- View traveler count.
+- View travel dates.
+- View total estimated cost.
+
+Always display:
+
+**DEMO BOOKING — NOT A REAL RESERVATION.**
+
+---
+
+# 9. DYNAMIC CONTENT MANAGEMENT SYSTEM (CMS)
+
+The CMS must allow the Super Admin and authorized administrators to control the public website without changing source code.
+
+This must be a real database-connected CMS, not a collection of static editing forms.
+
+All CMS changes must persist in MySQL.
+
+### A. Homepage CMS
+
+Allow administrators to manage:
+
+- Hero heading.
+- Hero description.
+- Hero background image.
+- Hero button text.
+- Hero button URL.
+- Featured destinations.
+- Popular destinations.
+- How It Works section.
+- Website features.
+- Promotional sections.
+- Homepage visibility.
+- Section ordering.
+
+Each editable section should support:
+
+- Edit.
+- Save.
+- Preview.
+- Publish.
+- Unpublish.
+- Hide.
+- Show.
+- Reorder.
+
+### B. Destination Management
+
+Full CRUD functionality:
+
+- Add destination.
+- Edit destination.
+- Delete destination.
+- Upload images.
+- Add descriptions.
+- Manage locations.
+- Manage slugs.
+- Feature destinations.
+- Publish or unpublish destinations.
+
+Initial destinations:
+
+- Cox's Bazar.
+- Sylhet.
+- Sajek Valley.
+- Bandarban.
+- Saint Martin.
+- Sundarbans.
+- Rangamati.
+- Kuakata.
+
+Store destination information in MySQL.
+
+The frontend must retrieve destination information dynamically.
+
+Deleting a destination must respect existing trip relationships. Use appropriate restriction, archival or soft-deletion rules rather than accidentally deleting historical travel records.
+
+### C. Transport CMS
+
+Allow management of:
+
+- Transport companies.
+- Transport types.
+- Transport routes.
+- Source locations.
+- Destination locations.
+- Estimated ticket prices.
+- Descriptions.
+- Logos.
+- Active/inactive status.
+
+Transport types:
+
+- Bus.
+- Train.
+- Airplane.
+
+Transport information must be associated with valid routes.
+
+### D. Hotel CMS
+
+Allow management of:
+
+- Hotel name.
+- Destination.
+- Description.
+- Images.
+- Location information.
+- Room types.
+- Room configurations.
+- Number of beds.
+- Price per room per night.
+- Active/inactive status.
+
+All prices must be labelled estimated or sample.
+
+### E. Dynamic Page Builder
+
+Create a structured CMS page builder.
+
+Supported pages:
+
+- Home.
+- About Us.
+- Contact.
+- Explore Destinations.
+- Destination Details.
+- Other informational pages.
+
+Page fields:
+
+- Page title.
+- Slug.
+- Meta title.
+- Meta description.
+- Page content.
+- Publication status.
+- Publication date.
+- Updated date.
+
+Supported section types:
+
+1. Hero.
+2. Text.
+3. Image.
+4. Image and Text.
+5. Destination Grid.
+6. Feature Grid.
+7. Call to Action.
+8. FAQ.
+9. Statistics.
+
+Each section must support configurable content and display order.
+
+Use structured JSON content with validation and predefined section schemas.
+
+Do not execute arbitrary administrator-provided JavaScript or HTML.
+
+### F. Navigation Management
+
+Admin can:
+
+- Add navigation items.
+- Edit labels.
+- Change URLs.
+- Reorder items.
+- Enable or disable items.
+- Create supported nested navigation items.
+
+### G. Footer Management
+
+Admin can manage:
+
+- Footer description.
+- Useful links.
+- Contact information.
+- Social media links.
+- Copyright information.
+- Footer visibility.
+
+### H. Media Library
+
+Create a central media management system.
+
+Features:
+
+- Upload images.
+- View images.
+- Search images.
+- Add titles.
+- Add alternative text.
+- Select images for CMS sections.
+- Delete unused media.
+
+Validate:
+
+- File type.
+- File size.
+- Image format.
+- File extension.
+- Actual file content.
+
+Do not trust the uploaded file's MIME type alone.
+
+Store image files using an appropriate filesystem or object-storage strategy.
+
+Store image URLs and metadata in MySQL, not large binary image files.
+
+Prevent deletion of media that is actively referenced unless references are safely updated.
+
+### I. Global Website Settings
+
+Admin can manage:
+
+- Website name.
+- Logo.
+- Favicon.
+- Tagline.
+- Contact email.
+- Contact phone.
+- Social media links.
+- Default SEO information.
+
+### J. CMS Publishing Workflow
+
+Implement:
+
+- Draft.
+- Published.
+- Unpublished.
+
+Provide preview functionality.
+
+Only published content should appear publicly.
+
+After successful publishing:
+
+- Save changes in MySQL.
+- Invalidate the relevant Next.js cache.
+- Revalidate affected pages.
+- Display the latest published content on the public website.
+
+Avoid stale content and unnecessary database requests.
+
+**Critical CMS acceptance test:** Change the homepage hero heading from the Admin Panel, publish it, open the public homepage and verify that the new heading appears without modifying source code.
+
+---
+
+# 10. PUBLIC WEBSITE DEVELOPMENT
+
+Create a modern travel-oriented website.
+
+### Homepage
+
+The homepage should include:
+
+1. Navigation.
+2. Hero section.
+3. Travel planning call to action.
+4. Featured destinations.
+5. Popular destinations.
+6. How GhuriGo works.
+7. Platform features.
+8. Promotional section where appropriate.
+9. Footer.
+
+The homepage must retrieve its content from the published CMS records.
+
+### Destination listing page
+
+Display:
+
+- Destination image.
+- Destination name.
+- Short description.
+- View Details button.
+- Explore or Plan Trip action.
+
+Provide pagination or efficient loading when the destination list becomes large.
+
+### Destination details page
+
+Display:
+
+- Destination name.
+- Images.
+- Description.
+- Location information.
+- Relevant sample hotels.
+- Relevant travel planning call to action.
+
+Content must be dynamically retrieved by slug.
+
+### About and Contact pages
+
+Use the CMS for supported editable content.
+
+Implement appropriate contact form validation and clear submission feedback. If actual email delivery is configured, connect it securely.
+
+---
+
+# 11. USER DASHBOARD
+
+Create a separate dashboard layout.
+
+### Dashboard overview
+
+Display:
+
+- Welcome message.
+- User name.
+- Total saved trips.
+- Total demo bookings.
+- Recent trips.
+- Upcoming trips.
+- Quick actions.
+
+### Dashboard sidebar
+
+- Overview.
+- Plan a Trip.
+- My Trips.
+- My Bookings.
+- Profile.
+- Settings.
+- Logout.
+
+### Trip cards
+
+Each card should show:
+
+- Source.
+- Destination.
+- Departure date.
+- Return date where applicable.
+- Travelers.
+- Estimated budget.
+- Trip status.
+
+Provide useful empty states.
+
+Every dashboard query must be scoped to the authenticated user's ID.
+
+---
+
+# 12. TRIP PLANNING SYSTEM
+
+Create a complete trip planning workflow.
+
+### Required fields
+
+1. Starting location.
+2. Destination.
+3. Departure date.
+4. Return date for round trips.
+5. Number of travelers.
+6. Trip duration.
+7. Trip type: one-way or round-trip.
+
+### Functional requirements
+
+- Allow manual source entry.
+- Provide optional Use My Location functionality.
+- Request browser geolocation only after user interaction.
+- Keep manual location entry available.
+- Select destinations from the database.
+- Prevent identical source and destination.
+- Prevent past departure dates.
+- Require return date after departure date.
+- Require at least one traveler.
+- Validate every required field.
+- Save trip information in MySQL.
+
+The planning workflow should be easy to understand.
+
+Use a guided multi-step interface if it improves usability.
+
+Suggested steps:
+
+1. Basic Trip Information.
+2. Transport Selection.
+3. Hotel Selection.
+4. Budget Summary.
+5. Save or Continue to Booking.
+
+Persist the draft where appropriate so users do not lose their progress.
+
+---
+
+# 13. TRANSPORT SELECTION
+
+Show transport options based on the selected source and destination.
+
+Categories:
+
+- Bus.
+- Train.
+- Airplane.
+
+Each card should display:
+
+- Company name.
+- Transport category.
+- Estimated ticket price per person.
+- Description.
+- Logo where available.
+- Select button.
+
+Provide:
+
+- Filter by transport type.
+- Sort by estimated price.
+- Approximately 2–3 options per category when sample data permits.
+
+### Important restrictions
+
+- Retrieve transport information from MySQL.
+- Do not use external transport APIs.
+- Do not claim live ticket prices.
+- Do not claim actual seat availability.
+- Do not display options for nonexistent sample routes.
+- Display a helpful empty state when no matching option exists.
+
+When a transport option is selected, save its database identifier with the trip.
+
+The server must retrieve the current trusted price from the database before calculating the budget.
+
+---
+
+# 14. HOTEL AND ROOM SELECTION
+
+Show hotels associated with the selected destination.
+
+Each hotel card should display:
+
+- Hotel name.
+- Destination.
+- Image.
+- Description.
+- Available sample room types.
+- Room configuration.
+- Number of beds.
+- Estimated price per room per night.
+
+Example room configurations:
+
+- One room with two beds.
+- Two rooms with two beds each.
+
+Allow users to:
+
+- Select a hotel.
+- Select a room type.
+- Change the number of rooms.
+- View the updated hotel cost.
+
+Calculate the accommodation cost using the number of rooms, not the number of beds.
+
+Do not claim real room availability.
+
+Save the selected hotel and room configuration with the trip.
+
+---
+
+# 15. BUDGET CALCULATION ENGINE
+
+Create a reusable, server-validated budget calculation service.
+
+### Display the following
+
+- Starting location.
+- Destination.
+- Travel dates.
+- Number of travelers.
+- Transport type.
+- Selected transport.
+- Ticket price.
+- One-way or round-trip.
+- Hotel.
+- Room configuration.
+- Number of rooms.
+- Price per room per night.
+- Number of nights.
+- Total transportation cost.
+- Total hotel cost.
+- Overall estimated cost.
+- Cost per person.
+
+### Calculation formulas
+
+**One-way transportation**
+
+Ticket Price × Number of Travelers
+
+**Round-trip transportation**
+
+Ticket Price × Number of Travelers × 2
+
+**Hotel cost**
+
+Room Price × Number of Rooms × Number of Nights
+
+**Total estimated budget**
+
+Transportation Cost + Hotel Cost
+
+**Cost per person**
+
+Total Budget ÷ Number of Travelers
+
+### Example calculation
+
+- Travelers: 4
+- Ticket price: 1,000 BDT.
+- Round trip: Yes.
+- Hotel room price: 2,000 BDT.
+- Number of rooms: 2.
+- Nights: 3.
+
+Transportation:
+
+1,000 × 4 × 2 = 8,000 BDT.
+
+Accommodation:
+
+2,000 × 2 × 3 = 12,000 BDT.
+
+Total:
+
+8,000 + 12,000 = 20,000 BDT.
+
+Per person:
+
+20,000 ÷ 4 = 5,000 BDT.
+
+### Calculation rules
+
+- Exclude food expenses.
+- Exclude restaurant expenses.
+- Do not calculate hotel expenses per bed.
+- Calculate hotel expenses per room.
+- Recalculate when relevant inputs change.
+- Validate positive numbers.
+- Prevent invalid dates.
+- Prevent negative prices.
+- Use suitable decimal or integer database types.
+- Use consistent BDT currency formatting.
+
+### Critical security requirement
+
+Never trust client-submitted prices, totals or discounts.
+
+The server must retrieve trusted prices from MySQL and independently calculate the total.
+
+Use a reusable server-side calculation utility.
+
+Write automated tests for the calculation formulas.
+
+---
+
+# 16. SAVE TRIPS AND CONTINUE LATER
+
+After calculating the budget, provide:
+
+1. Save Trip for Later.
+2. Continue to Demo Booking.
+
+When a user saves a trip:
+
+- Store basic trip information.
+- Store selected transport.
+- Store selected hotel.
+- Store room configuration.
+- Store traveler information.
+- Store budget estimate.
+- Associate the trip with the authenticated user.
+
+Allow users to:
+
+- Reopen saved trips.
+- Continue planning.
+- Edit trips.
+- Change transport.
+- Change hotels.
+- Recalculate budgets.
+- Delete trips.
+
+Ask for confirmation before deletion.
+
+Only the trip owner or an appropriately authorized administrator may access the trip.
+
+When relevant prices change, recalculate using current trusted database prices and make it clear if an earlier estimate has changed.
+
+---
+
+# 17. DEMO BOOKING SYSTEM
+
+Implement a complete internal demo booking workflow.
+
+This is not a real booking integration.
+
+### Booking summary
+
+Display:
+
+- Booking reference.
+- Source.
+- Destination.
+- Departure date.
+- Return date.
+- Transport.
+- Number of travelers.
+- Hotel.
+- Room type.
+- Number of rooms.
+- Number of nights.
+- Total estimated cost.
+
+### Confirm demo booking workflow
+
+1. Verify the authenticated user.
+2. Verify trip ownership.
+3. Validate trip information.
+4. Retrieve trusted transport and hotel prices.
+5. Recalculate the total.
+6. Generate a unique booking reference.
+7. Create a booking record.
+8. Save the booking in MySQL.
+9. Display the booking summary.
+10. Update My Bookings.
+11. Update dashboard statistics.
+
+Use a database transaction where multiple related records must be created or updated together.
+
+Display:
+
+**DEMO BOOKING CONFIRMED — NOT A REAL RESERVATION.**
+
+No real reservation, payment processing or external booking request should occur.
+
+---
+
+# 18. MY TRIPS AND MY BOOKINGS
+
+### My Trips
+
+Display:
+
+- Source.
+- Destination.
+- Travel dates.
+- Travelers.
+- Selected transport.
+- Selected hotel.
+- Estimated budget.
+- Trip status.
+
+Actions:
+
+- View Details.
+- Edit.
+- Continue Planning.
+- Continue to Demo Booking.
+- Delete.
+
+### My Bookings
+
+Display:
+
+- Booking reference.
+- Source.
+- Destination.
+- Transport.
+- Hotel.
+- Travel date.
+- Estimated total.
+- Booking status.
+
+Allow users to open individual bookings.
+
+Users must only see their own bookings.
+
+---
+
+# 19. MYSQL DATABASE ARCHITECTURE
+
+Use a normalized relational MySQL database through Prisma.
+
+Design the schema before implementing database-dependent features.
+
+### Suggested database models
+
+**Authentication and users**
+
+1. User.
+2. UserProfile.
+3. Account.
+4. Session.
+5. VerificationToken.
+6. PasswordResetToken.
+7. Role.
+8. Permission.
+9. UserRole.
+10. RolePermission.
+
+**Travel management**
+
+11. Destination.
+12. TransportCompany.
+13. TransportRoute.
+14. TransportOption.
+15. Hotel.
+16. RoomType.
+
+**Trip management**
+
+17. Trip.
+18. TripTransport.
+19. TripHotel.
+20. BudgetEstimate.
+21. DemoBooking.
+
+**CMS**
+
+22. CmsPage.
+23. CmsSection.
+24. CmsMedia.
+25. NavigationItem.
+26. FooterSetting.
+27. WebsiteSetting.
+
+**Administration**
+
+28. AuditLog.
+
+Review this model list and consolidate related models where appropriate.
+
+Do not create unnecessary tables.
+
+### Database requirements
+
+Use:
+
+- Primary keys.
+- Foreign keys.
+- Unique constraints.
+- Appropriate indexes.
+- Timestamps.
+- Proper relationships.
+- Suitable data types.
+- Referential integrity.
+
+Use appropriate decimal types for money.
+
+### Important ownership rules
+
+Every trip and booking must have a user ID.
+
+Every private query must enforce authenticated ownership.
+
+Do not allow access by simply changing a record ID in the URL.
+
+### Database indexes
+
+Consider indexes for:
+
+- User email.
+- User verification status.
+- User role.
+- Trip user ID.
+- Trip destination ID.
+- Trip departure date.
+- Booking user ID.
+- Booking reference.
+- Destination slug.
+- Transport source and destination.
+- Hotel destination ID.
+- CMS page slug.
+- CMS publication status.
+
+Use composite indexes when justified by actual query patterns.
+
+### Data integrity
+
+Use database transactions for related operations.
+
+Define deletion behavior carefully.
+
+Preserve historical bookings and trips even when associated destinations, hotels or transport options are deactivated.
+
+Prefer soft deletion or archival when appropriate.
+
+---
+
+# 20. BACKEND ENGINEERING RULES
+
+Keep business logic outside page components.
+
+Use a modular architecture.
+
+Suggested separation:
+
+**Presentation layer**
+
+- Pages.
+- Layouts.
+- Components.
+- Forms.
+- Tables.
+- Dashboard widgets.
+
+**Application layer**
+
+- Server Actions.
+- Route Handlers.
+- Authentication checks.
+- Input validation.
+- Permission checks.
+
+**Service layer**
+
+- User services.
+- Trip services.
+- Budget services.
+- Booking services.
+- CMS services.
+- Destination services.
+- Transport services.
+- Hotel services.
+- Admin services.
+
+**Data layer**
+
+- Prisma client.
+- Database queries.
+- Transactions.
+- Repository functions where useful.
+
+### Backend rules
+
+1. Validate input on the server.
+2. Authenticate every protected operation.
+3. Check resource ownership.
+4. Check role permissions.
+5. Use Prisma safely.
+6. Return only necessary information.
+7. Handle exceptions consistently.
+8. Avoid duplicate business logic.
+9. Use transactions for multi-step database changes.
+10. Prevent unauthorized data modification.
+
+Do not place sensitive operations exclusively in client components.
+
+---
+
+# 21. PERFORMANCE AND TIME COMPLEXITY OPTIMIZATION
+
+Performance must be considered throughout development.
+
+Do not add unnecessary algorithmic complexity.
+
+### Database optimization
+
+- Use database filtering.
+- Use Prisma `select` appropriately.
+- Avoid fetching complete tables unnecessarily.
+- Avoid N+1 queries.
+- Use relational aggregation where appropriate.
+- Use pagination.
+- Add justified indexes.
+- Use transactions.
+- Retrieve only necessary records.
+
+### Algorithm optimization
+
+Prefer:
+
+- O(1) average-time hash lookups when appropriate.
+- O(log n) indexed lookups where applicable.
+- O(n) single-pass processing when possible.
+- Efficient sorting only when required.
+
+Avoid unnecessary nested loops and repeated calculations.
+
+Do not retrieve thousands of records and filter them in JavaScript when the database can perform the filtering.
+
+### Pagination
+
+Implement pagination for:
+
+- Users.
+- Trips.
+- Bookings.
+- Destinations.
+- Hotels.
+- Transport options.
+- Audit logs.
+
+Use cursor-based pagination where appropriate for larger datasets.
+
+### Caching
+
+Use Next.js caching strategically.
+
+Cache appropriate public information, such as:
+
+- Published CMS pages.
+- Public destination information.
+- Published website settings.
+
+Invalidate affected cache entries after administrative updates.
+
+Never accidentally share cached private user data between users.
+
+### Frontend optimization
+
+- Prefer Server Components.
+- Use Client Components only where required.
+- Avoid unnecessary state.
+- Avoid unnecessary re-renders.
+- Optimize images.
+- Use lazy loading where appropriate.
+- Use dynamic imports when beneficial.
+- Avoid excessive JavaScript bundles.
+
+### Performance verification
+
+Use:
+
+- Lighthouse.
+- Browser Developer Tools.
+- Prisma query logging in development.
+- MySQL EXPLAIN.
+- Playwright.
+
+Do not claim performance improvements without actual testing.
+
+Do not sacrifice security or data correctness for performance.
+
+---
+
+# 22. SECURITY AND VALIDATION
+
+Implement security throughout the application.
+
+Required protections:
+
+1. Secure password hashing.
+2. Secure session management.
+3. Email verification.
+4. Password reset token protection.
+5. Server-side authorization.
+6. Role-based permissions.
+7. Resource ownership validation.
+8. Zod validation.
+9. SQL injection protection.
+10. XSS protection.
+11. CSRF protections appropriate to the request architecture.
+12. Rate limiting.
+13. Safe file uploads.
+14. Secure environment variables.
+15. Error handling.
+16. Administrative audit logs.
+
+Never:
+
+- Store plaintext passwords.
+- Expose API secrets.
+- Expose database credentials.
+- Trust client-side roles.
+- Trust client-submitted prices.
+- Allow users to modify their own roles.
+- Expose private user information.
+- Execute arbitrary CMS JavaScript.
+- Log authentication tokens.
+- Allow unauthorized access to admin operations.
+
+Use an `.env.example` file containing placeholders.
+
+Never commit `.env` to GitHub.
+
+---
+
+# 23. ADMIN AUDIT LOGGING
+
+Create an audit logging mechanism.
+
+Record important administrative actions, including:
+
+- User suspension.
+- User reactivation.
+- Destination creation and modification.
+- Transport modification.
+- Hotel modification.
+- CMS publishing.
+- CMS deletion.
+- Website setting changes.
+- Role changes.
+- Permission changes.
+
+Store relevant information:
+
+- Administrator ID.
+- Action type.
+- Affected resource.
+- Resource identifier.
+- Timestamp.
+- Relevant metadata.
+
+Do not log passwords, tokens or unnecessary sensitive personal information.
+
+Provide a searchable and paginated Audit Logs page.
+
+Only appropriately authorized administrators may access audit logs.
+
+---
+
+# 24. UI/UX DESIGN SYSTEM
+
+Build a professional, modern and consistent visual identity.
+
+### Branding
+
+Primary colors:
+
+- Deep Green.
+- Emerald Green.
+- White.
+- Light Gray.
+
+Typography:
+
+- Inter or Poppins.
+
+Design principles:
+
+- Modern.
+- Clean.
+- Professional.
+- Minimal.
+- Accessible.
+- Consistent.
+- Responsive.
+
+### Public website
+
+Use a travel-oriented interface with appropriate destination photography.
+
+### User dashboard
+
+Use a clean and informative interface.
+
+### Admin Panel
+
+Use a professional administrative design.
+
+Include:
+
+- Sidebar.
+- Header.
+- Statistics cards.
+- Data tables.
+- Search.
+- Filters.
+- Pagination.
+- Forms.
+- Charts.
+- Confirmation dialogs.
+- Notifications.
+- Loading indicators.
+- Empty states.
+
+### Responsive requirements
+
+Support:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+
+### Interaction requirements
+
+Every interactive element must work.
+
+Implement:
+
+- Form validation.
+- Success feedback.
+- Error feedback.
+- Loading indicators.
+- Disabled states.
+- Confirmation dialogs.
+- Empty states.
+- Responsive navigation.
+
+Do not use decorative buttons that do nothing.
+
+Avoid excessive animation, unnecessary gradients and overcrowded layouts.
+
+Use reusable design components.
+
+---
+
+# 25. PROJECT STRUCTURE
+
+Use a modular Next.js structure similar to the following.
+
+```text
+ghurigo/
+│
+├── prisma/
+│   ├── schema.prisma
+│   ├── migrations/
+│   └── seed.ts
+│
+├── public/
+│   ├── images/
+│   ├── destinations/
+│   └── icons/
+│
+├── src/
+│   ├── app/
+│   │   ├── (public)/
+│   │   ├── (auth)/
+│   │   ├── dashboard/
+│   │   ├── admin/
+│   │   ├── api/
+│   │   ├── layout.tsx
+│   │   └── globals.css
+│   │
+│   ├── components/
+│   │   ├── ui/
+│   │   ├── public/
+│   │   ├── dashboard/
+│   │   ├── admin/
+│   │   ├── cms/
+│   │   └── shared/
+│   │
+│   ├── lib/
+│   │   ├── prisma.ts
+│   │   ├── auth.ts
+│   │   ├── email.ts
+│   │   ├── validations.ts
+│   │   ├── permissions.ts
+│   │   └── utils.ts
+│   │
+│   ├── services/
+│   │   ├── auth.service.ts
+│   │   ├── user.service.ts
+│   │   ├── trip.service.ts
+│   │   ├── transport.service.ts
+│   │   ├── hotel.service.ts
+│   │   ├── budget.service.ts
+│   │   ├── booking.service.ts
+│   │   ├── cms.service.ts
+│   │   └── admin.service.ts
+│   │
+│   ├── types/
+│   └── middleware.ts
+│
+├── .env
+├── .env.example
+├── .gitignore
+├── package.json
+└── README.md
+```
+
+This is a suggested structure.
+
+Adapt it to the actual Next.js version and installed dependencies.
+
+Do not force unnecessary folders or abstractions.
+
+Keep components modular and reusable.
+
+---
+
+# 26. DEVELOPMENT WORKFLOW — STRICT PHASE-BY-PHASE IMPLEMENTATION
+
+Do not generate the entire application in one uncontrolled operation.
+
+Work through the following phases.
+
+**Important:** Complete, test and verify each phase before moving to the next one.
+
+## PHASE 1 — EXISTING PROJECT INSPECTION
+
+Before modifying any file:
+
+1. Inspect the entire existing project structure.
+2. Identify the installed framework and version.
+3. Inspect `package.json`.
+4. Inspect dependencies.
+5. Inspect existing frontend components.
+6. Inspect existing backend logic.
+7. Inspect existing authentication.
+8. Inspect database configuration.
+9. Identify existing errors.
+10. Identify incomplete functionality.
+11. Identify reusable components.
+12. Identify potential security problems.
+
+Create a short project inspection report.
+
+Classify existing functionality as:
+
+- Working.
+- Partially working.
+- Broken.
+- Missing.
+- Needs improvement.
+
+**Do not delete or replace existing working code unnecessarily.**
+
+If a feature already exists, improve or integrate it instead of creating a duplicate implementation.
+
+## PHASE 2 — ARCHITECTURE AND DATABASE
+
+Before building features:
+
+1. Design application architecture.
+2. Design the database ER diagram.
+3. Define Prisma models.
+4. Define relationships.
+5. Define roles and permissions.
+6. Define database indexes.
+7. Configure MySQL.
+8. Configure Prisma.
+9. Create migrations.
+10. Create sample seed data.
+11. Test database connectivity.
+
+Explain important database decisions.
+
+## PHASE 3 — AUTHENTICATION
+
+Implement:
+
+- Registration.
+- Login.
+- Password hashing.
+- Email verification.
+- Resend verification.
+- Forgot password.
+- Password reset.
+- Logout.
+- Session management.
+- Role-based access control.
+- Protected routes.
+
+Test the entire workflow.
+
+Do not proceed with administrative functionality until server-side authorization works.
+
+## PHASE 4 — PUBLIC WEBSITE
+
+Implement:
+
+- Homepage.
+- Header.
+- Navigation.
+- Destination listing.
+- Destination details.
+- About.
+- Contact.
+- Footer.
+- Responsive layouts.
+
+Connect public content to the database and CMS.
+
+## PHASE 5 — USER DASHBOARD
+
+Implement:
+
+- Dashboard overview.
+- Profile.
+- My Trips.
+- My Bookings.
+- Settings.
+- Protected navigation.
+
+Test ownership restrictions.
+
+## PHASE 6 — TRIP PLANNING
+
+Implement:
+
+- Source selection.
+- Destination selection.
+- Travel dates.
+- Travelers.
+- One-way and round-trip options.
+- Transport selection.
+- Hotel selection.
+- Room configuration.
+
+Connect every operation to MySQL.
+
+## PHASE 7 — BUDGET ENGINE
+
+Implement:
+
+- Transportation calculation.
+- Round-trip calculation.
+- Accommodation calculation.
+- Total budget.
+- Cost per person.
+- Automatic recalculation.
+- Server-side validation.
+
+Test multiple calculation scenarios.
+
+## PHASE 8 — SAVED TRIPS AND DEMO BOOKINGS
+
+Implement:
+
+- Save trips.
+- Reopen trips.
+- Edit trips.
+- Delete trips.
+- Continue planning.
+- Demo booking creation.
+- Unique booking references.
+- Booking history.
+
+Verify persistent database records.
+
+## PHASE 9 — ADMIN PANEL
+
+Implement:
+
+- Admin authentication.
+- Admin layout.
+- Admin dashboard.
+- User management.
+- Trip management.
+- Booking management.
+- Destination management.
+- Transport management.
+- Hotel management.
+
+Connect all modules to real database operations.
+
+## PHASE 10 — ADVANCED DYNAMIC CMS
+
+Implement:
+
+- Homepage CMS.
+- Page management.
+- Section-based page builder.
+- Destination management.
+- Navigation management.
+- Footer management.
+- Media library.
+- Global website settings.
+- Draft and publishing workflow.
+- Preview.
+- Cache invalidation.
+
+Test that administrative changes appear on the public website.
+
+## PHASE 11 — ROLES, PERMISSIONS AND AUDIT LOGGING
+
+Implement:
+
+- Super Admin controls.
+- Administrator creation.
+- Permission assignment.
+- Permission revocation.
+- Account activation and suspension.
+- Audit logging.
+- Protected administrative operations.
+
+Test unauthorized access.
+
+## PHASE 12 — FINAL TESTING AND OPTIMIZATION
+
+Perform:
+
+- Authentication testing.
+- Email verification testing.
+- Password reset testing.
+- Role authorization testing.
+- User ownership testing.
+- CRUD testing.
+- Budget calculation testing.
+- CMS publishing testing.
+- File upload testing.
+- Database relationship testing.
+- Responsive testing.
+- Performance testing.
+- Security testing.
+
+Fix discovered problems before declaring the application complete.
+
+---
+
+# 27. TESTING REQUIREMENTS
+
+Use appropriate testing methods.
+
+### Authentication tests
+
+Verify:
+
+- Duplicate email rejection.
+- Incorrect password rejection.
+- Password hashing.
+- Verification token expiration.
+- Verification token reuse prevention.
+- Resend verification.
+- Password reset.
+- Session expiration.
+
+### Authorization tests
+
+Verify:
+
+- Normal users cannot access Admin Panel operations.
+- Administrators cannot perform unauthorized actions.
+- Super Admin can manage permissions.
+- Users cannot access another user's trips.
+- Users cannot access another user's bookings.
+- API endpoints and Server Actions enforce permissions.
+
+### Budget tests
+
+Verify:
+
+- One-way transportation.
+- Round-trip transportation.
+- Multiple travelers.
+- One hotel room.
+- Multiple hotel rooms.
+- Multiple nights.
+- Cost per person.
+- Invalid values.
+
+### CMS tests
+
+Verify:
+
+- Create page.
+- Edit page.
+- Delete or archive page.
+- Save draft.
+- Preview draft.
+- Publish page.
+- Unpublish page.
+- Reorder sections.
+- Upload media.
+- Update homepage content.
+- Cache invalidation.
+
+### Admin tests
+
+Verify that dashboard statistics reflect actual database changes.
+
+### End-to-end tests
+
+Use Playwright for major workflows where practical.
+
+Do not mark a feature as complete simply because its page renders.
+
+A feature is complete only when its intended behavior has been tested.
+
+---
+
+# 28. REQUIRED DOCUMENTATION AND DELIVERABLES
+
+At completion, provide:
+
+1. Complete source code.
+2. Prisma schema.
+3. Database migrations.
+4. Database seed script.
+5. `.env.example`.
+6. README.
+7. Installation instructions.
+8. WAMP setup instructions.
+9. MySQL configuration.
+10. Prisma configuration.
+11. Email verification configuration.
+12. Initial Super Admin setup instructions.
+13. Database ER diagram.
+14. Application architecture diagram.
+15. Role and permission documentation.
+16. Testing instructions.
+17. Known limitations.
+
+The README must explain:
+
+- Installing dependencies.
+- Starting WAMP.
+- Creating the MySQL database.
+- Configuring environment variables.
+- Running Prisma migrations.
+- Seeding the database.
+- Starting the Next.js application.
+- Configuring email delivery.
+- Creating the initial Super Admin.
+- Running tests.
+
+---
+
+# 29. STRICT RULES FOR THE AI CODING AGENT
+
+These instructions must be followed throughout the entire project.
+
+### Project preservation
+
+1. Inspect before modifying.
+2. Preserve existing working features.
+3. Do not overwrite files unnecessarily.
+4. Do not create duplicate components.
+5. Do not replace the existing architecture without justification.
+6. Check dependencies before installation.
+
+### Development quality
+
+7. Follow the specified technology stack.
+8. Keep frontend and backend in one Next.js application.
+9. Use MySQL and Prisma.
+10. Keep business logic modular.
+11. Use reusable components.
+12. Avoid unnecessary dependencies.
+13. Avoid duplicated logic.
+14. Follow TypeScript best practices.
+15. Maintain consistent naming conventions.
+
+### Functionality
+
+16. Every button must work.
+17. Every form must validate.
+18. Every CRUD operation must persist data.
+19. Every dashboard statistic must use real data.
+20. Every CMS section must actually save changes.
+21. Every published CMS change must appear on the public website.
+22. Every user must only access authorized resources.
+23. All budget calculations must be correct.
+
+### Security
+
+24. Never expose secrets.
+25. Never store plaintext passwords.
+26. Never trust client-side authorization.
+27. Never trust client-submitted prices.
+28. Never allow unauthorized admin access.
+29. Never expose sensitive database information.
+30. Validate all uploaded files.
+
+### Testing
+
+31. Test every major module.
+32. Fix errors before proceeding.
+33. Do not claim untested features work.
+34. Do not claim email verification works until delivery and verification have been tested.
+35. Do not claim database operations work without verifying persistence.
+36. Do not claim deployment is complete without testing the deployed application.
+
+### Communication
+
+37. Explain important implementation decisions.
+38. Report configuration requirements.
+39. Report errors and their solutions.
+40. Maintain an implementation checklist.
+41. Clearly distinguish completed, pending, blocked and untested features.
+
+If external credentials are missing, build the integration correctly and provide setup instructions. Never invent credentials or simulate successful external services.
+
+---
+
+# 30. IMPLEMENTATION PROGRESS TRACKER
+
+Maintain a project progress report.
+
+Use the following status categories:
+
+- NOT STARTED
+- IN PROGRESS
+- COMPLETED
+- BLOCKED
+- NEEDS TESTING
+
+For each phase, report:
+
+| Item | Description |
+|---|---|
+| Completed | Functionality implemented and verified |
+| Pending | Functionality not yet implemented |
+| Blocked | Functionality waiting for configuration or dependencies |
+| Testing | Features requiring additional verification |
+| Issues | Errors or technical limitations |
+| Next Step | The next implementation task |
+
+Do not mark a module COMPLETED if its core functionality has not been tested.
+
+Keep the progress report updated after each development phase.
+
+---
+
+# 31. FINAL ACCEPTANCE CRITERIA
+
+The project is considered complete only when the following requirements are satisfied.
+
+### User system
+
+- User can register.
+- User receives verification email.
+- User can verify their email.
+- Unverified users cannot access protected functionality.
+- User can log in and log out.
+- User can reset their password.
+- User can manage their profile.
+- User data persists in MySQL.
+- User can create travel plans.
+- User can select transport.
+- User can select hotels.
+- User can configure rooms.
+- User can calculate budgets.
+- User can save trips.
+- User can edit and delete trips.
+- User can create demo bookings.
+- User can view booking history.
+
+### Admin system
+
+- Super Admin can access `/admin`.
+- Normal users cannot access administrative operations.
+- Admin dashboard uses real data.
+- Admin can manage users.
+- Admin can view user travel history.
+- Admin can view bookings.
+- Admin can manage destinations.
+- Admin can manage transport.
+- Admin can manage hotels.
+- Admin can manage room types.
+- Admin can manage website content.
+- Admin can manage navigation and footer.
+- Admin can manage media.
+- Admin can manage global settings.
+- Admin can manage administrative permissions.
+- Important administrative actions are logged.
+
+### CMS system
+
+- Homepage content is database-driven.
+- Pages can be created and edited.
+- Sections can be reordered.
+- Images can be managed.
+- Drafts can be previewed.
+- Content can be published.
+- Published content appears on the public website.
+- Cache invalidation works.
+- Routine CMS operations require no source code modifications.
+
+### Technical system
+
+- Next.js handles frontend and backend.
+- MySQL stores persistent data.
+- Prisma manages database access.
+- Authentication works securely.
+- Authorization works server-side.
+- User ownership is enforced.
+- Database relationships are correct.
+- Important queries are optimized.
+- Application is responsive.
+- Forms and buttons work.
+- Loading and error states exist.
+- Documentation is complete.
+- Major workflows have been tested.
+
+---
+
+# 32. FINAL DEVELOPMENT DIRECTIVE
+
+You are building GhuriGo as a complete, modular, monolithic full-stack application.
+
+The most important priorities are:
+
+1. Actual functionality.
+2. Database integrity.
+3. Security.
+4. Admin control.
+5. Dynamic CMS.
+6. Correct business logic.
+7. Performance.
+8. Maintainability.
+9. Responsive UI/UX.
+10. Proper testing.
+
+Do not sacrifice functional completeness for visual appearance.
+
+Do not generate unnecessary features outside the defined project scope.
+
+Do not change the specified technology stack without a strong technical reason.
+
+Do not stop after completing the homepage.
+
+Do not create a fake Admin Panel.
+
+Do not create a CMS that only changes frontend state without saving to MySQL.
+
+Do not claim features are working unless they have been implemented and verified.
+
+## FIRST ACTION — START HERE
+
+Before writing or modifying any code:
+
+**STEP 1:** Inspect the entire existing GhuriGo repository.
+
+**STEP 2:** Analyze the current implementation and identify what is already working, partially working, broken or missing.
+
+**STEP 3:** Present a concise technical inspection report.
+
+**STEP 4:** Propose the final application architecture.
+
+**STEP 5:** Design the MySQL database and ER diagram.
+
+**STEP 6:** Present a phase-by-phase implementation plan.
+
+**STEP 7:** Identify any missing configuration, dependencies or external credentials.
+
+Do not immediately start rewriting the entire project.
+
+First understand the existing codebase. Then implement the application systematically, preserving existing working functionality.
+
+**FINAL GOAL: Deliver GhuriGo as a fully integrated, secure, database-driven Bangladesh travel planning platform with Gmail-verified authentication, a functional user dashboard, accurate travel budget calculation, persistent demo bookings and a powerful Super Admin-controlled Dynamic CMS — all operating within one Next.js monolithic application.**

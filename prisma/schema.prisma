@@ -1,0 +1,439 @@
+// Prisma Schema targeting WAMP MySQL (localhost:3306)
+// Mirrors database/mysql_schema.sql for local Prisma CLI workflows.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum DestinationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum TransportCategory {
+  BUS
+  TRAIN
+  AIRPLANE
+}
+
+enum TripType {
+  ONE_WAY
+  ROUND_TRIP
+}
+
+enum TripStatus {
+  DRAFT
+  SAVED
+  BOOKED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+enum CmsStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+}
+
+model User {
+  id                  Int                   @id @default(autoincrement())
+  fullName            String                @map("full_name") @db.VarChar(120)
+  email               String                @unique @db.VarChar(191)
+  passwordHash        String                @map("password_hash") @db.VarChar(255)
+  role                UserRole              @default(USER)
+  permissionsJson     String                @map("permissions_json") @db.Text
+  emailVerified       Boolean               @default(false) @map("email_verified")
+  status              UserStatus            @default(ACTIVE)
+  phone               String?               @db.VarChar(40)
+  homeCity            String?               @map("home_city") @db.VarChar(100)
+  bio                 String?               @db.Text
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+  sessions            Session[]
+  verificationTokens  VerificationToken[]
+  passwordResetTokens PasswordResetToken[]
+  trips               Trip[]
+  demoBookings        DemoBooking[]
+
+  @@index([role])
+  @@index([emailVerified])
+  @@map("users")
+}
+
+model Session {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  tokenHash String   @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  id          Int       @id @default(autoincrement())
+  userId      Int       @map("user_id")
+  tokenHash   String    @unique @map("token_hash") @db.VarChar(128)
+  codeHash    String?   @map("code_hash") @db.VarChar(128)
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5) @map("max_attempts")
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("verification_tokens")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
+}
+
+model Destination {
+  id               Int               @id @default(autoincrement())
+  name             String            @db.VarChar(120)
+  slug             String            @unique @db.VarChar(140)
+  division         String            @db.VarChar(80)
+  shortDescription String            @map("short_description") @db.VarChar(320)
+  description      String            @db.Text
+  locationInfo     String            @map("location_info") @db.VarChar(255)
+  imageUrl         String            @map("image_url") @db.VarChar(512)
+  galleryJson      String            @map("gallery_json") @db.Text
+  isFeatured       Boolean           @default(false) @map("is_featured")
+  isPopular        Boolean           @default(false) @map("is_popular")
+  status           DestinationStatus @default(PUBLISHED)
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  transportOptions TransportOption[]
+  hotels           Hotel[]
+  trips            Trip[]
+
+  @@index([status])
+  @@map("destinations")
+}
+
+model TransportCompany {
+  id               Int               @id @default(autoincrement())
+  name             String            @db.VarChar(140)
+  category         TransportCategory
+  logoUrl          String?           @map("logo_url") @db.VarChar(512)
+  description      String?           @db.Text
+  isActive         Boolean           @default(true) @map("is_active")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  transportOptions TransportOption[]
+
+  @@map("transport_companies")
+}
+
+model TransportOption {
+  id             Int               @id @default(autoincrement())
+  companyId      Int               @map("company_id")
+  sourceCity     String            @map("source_city") @db.VarChar(100)
+  destinationId  Int               @map("destination_id")
+  category       TransportCategory
+  routeName      String            @map("route_name") @db.VarChar(180)
+  estimatedPrice Decimal           @map("estimated_price") @db.Decimal(12, 2)
+  durationText   String            @map("duration_text") @db.VarChar(80)
+  description    String?           @db.Text
+  isActive       Boolean           @default(true) @map("is_active")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+  company        TransportCompany  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  destination    Destination       @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  trips          Trip[]
+
+  @@index([sourceCity, destinationId])
+  @@map("transport_options")
+}
+
+model Hotel {
+  id            Int         @id @default(autoincrement())
+  destinationId Int         @map("destination_id")
+  name          String      @db.VarChar(160)
+  locationInfo  String      @map("location_info") @db.VarChar(255)
+  description   String      @db.Text
+  imageUrl      String      @map("image_url") @db.VarChar(512)
+  ratingLabel   String      @default("4-Star Sample") @map("rating_label") @db.VarChar(40)
+  isActive      Boolean     @default(true) @map("is_active")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  roomTypes     RoomType[]
+  trips         Trip[]
+
+  @@index([destinationId])
+  @@map("hotels")
+}
+
+model RoomType {
+  id            Int      @id @default(autoincrement())
+  hotelId       Int      @map("hotel_id")
+  name          String   @db.VarChar(140)
+  bedsPerRoom   Int      @default(2) @map("beds_per_room")
+  maxGuests     Int      @default(2) @map("max_guests")
+  pricePerNight Decimal  @map("price_per_night") @db.Decimal(12, 2)
+  description   String?  @db.Text
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  hotel         Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  trips         Trip[]
+
+  @@index([hotelId])
+  @@map("room_types")
+}
+
+model Trip {
+  id                Int              @id @default(autoincrement())
+  userId            Int              @map("user_id")
+  sourceLocation    String           @map("source_location") @db.VarChar(120)
+  destinationId     Int              @map("destination_id")
+  departureDate     String           @map("departure_date") @db.VarChar(20)
+  returnDate        String?          @map("return_date") @db.VarChar(20)
+  tripType          TripType         @default(ROUND_TRIP) @map("trip_type")
+  travelers         Int              @default(1)
+  nights            Int              @default(1)
+  transportOptionId Int?             @map("transport_option_id")
+  hotelId           Int?             @map("hotel_id")
+  roomTypeId        Int?             @map("room_type_id")
+  numRooms          Int              @default(1) @map("num_rooms")
+  transportCost     Decimal          @default(0.00) @map("transport_cost") @db.Decimal(12, 2)
+  hotelCost         Decimal          @default(0.00) @map("hotel_cost") @db.Decimal(12, 2)
+  totalBudget       Decimal          @default(0.00) @map("total_budget") @db.Decimal(12, 2)
+  costPerPerson     Decimal          @default(0.00) @map("cost_per_person") @db.Decimal(12, 2)
+  status            TripStatus       @default(SAVED)
+  notes             String?          @db.Text
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  destination       Destination      @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  transportOption   TransportOption? @relation(fields: [transportOptionId], references: [id], onDelete: SetNull)
+  hotel             Hotel?           @relation(fields: [hotelId], references: [id], onDelete: SetNull)
+  roomType          RoomType?        @relation(fields: [roomTypeId], references: [id], onDelete: SetNull)
+  demoBookings      DemoBooking[]
+
+  @@index([userId])
+  @@index([destinationId])
+  @@map("trips")
+}
+
+model DemoBooking {
+  id               Int           @id @default(autoincrement())
+  bookingRef       String        @unique @map("booking_ref") @db.VarChar(40)
+  tripId           Int?          @map("trip_id")
+  userId           Int           @map("user_id")
+  sourceLocation   String        @map("source_location") @db.VarChar(120)
+  destinationId    Int           @map("destination_id")
+  destinationName  String        @map("destination_name") @db.VarChar(120)
+  departureDate    String        @map("departure_date") @db.VarChar(20)
+  returnDate       String?       @map("return_date") @db.VarChar(20)
+  tripType         TripType      @map("trip_type")
+  travelers        Int
+  nights           Int
+  transportSummary String        @map("transport_summary") @db.VarChar(255)
+  hotelSummary     String        @map("hotel_summary") @db.VarChar(255)
+  roomSummary      String        @map("room_summary") @db.VarChar(255)
+  numRooms         Int           @map("num_rooms")
+  transportCost    Decimal       @map("transport_cost") @db.Decimal(12, 2)
+  hotelCost        Decimal       @map("hotel_cost") @db.Decimal(12, 2)
+  totalCost        Decimal       @map("total_cost") @db.Decimal(12, 2)
+  costPerPerson    Decimal       @map("cost_per_person") @db.Decimal(12, 2)
+  status           BookingStatus @default(CONFIRMED)
+  createdAt        DateTime      @default(now()) @map("created_at")
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip             Trip?         @relation(fields: [tripId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@map("demo_bookings")
+}
+
+model CmsPage {
+  id              Int          @id @default(autoincrement())
+  title           String       @db.VarChar(180)
+  slug            String       @unique @db.VarChar(140)
+  metaTitle       String?      @map("meta_title") @db.VarChar(180)
+  metaDescription String?      @map("meta_description") @db.VarChar(320)
+  status          CmsStatus    @default(PUBLISHED)
+  publishedAt     DateTime?    @map("published_at")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+  sections        CmsSection[]
+
+  @@index([status])
+  @@map("cms_pages")
+}
+
+model CmsSection {
+  id                   Int       @id @default(autoincrement())
+  pageId               Int       @map("page_id")
+  sectionKey           String    @map("section_key") @db.VarChar(80)
+  sectionType          String    @map("section_type") @db.VarChar(40)
+  title                String    @db.VarChar(180)
+  sortOrder            Int       @default(0) @map("sort_order")
+  isVisible            Boolean   @default(true) @map("is_visible")
+  draftContentJson     String    @map("draft_content_json") @db.LongText
+  publishedContentJson String?   @map("published_content_json") @db.LongText
+  status               CmsStatus @default(PUBLISHED)
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+  page                 CmsPage   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, sortOrder])
+  @@map("cms_sections")
+}
+
+model CmsMedia {
+  id         Int      @id @default(autoincrement())
+  title      String   @db.VarChar(180)
+  altText    String   @map("alt_text") @db.VarChar(255)
+  fileName   String   @map("file_name") @db.VarChar(255)
+  fileUrl    String   @unique @map("file_url") @db.VarChar(512)
+  mimeType   String   @map("mime_type") @db.VarChar(80)
+  sizeBytes  Int      @default(0) @map("size_bytes")
+  uploadedBy Int?     @map("uploaded_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("cms_media")
+}
+
+model NavigationItem {
+  id        Int      @id @default(autoincrement())
+  label     String   @db.VarChar(80)
+  url       String   @db.VarChar(255)
+  parentId  Int?     @map("parent_id")
+  sortOrder Int      @default(0) @map("sort_order")
+  isEnabled Boolean  @default(true) @map("is_enabled")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("navigation_items")
+}
+
+model FooterSetting {
+  id             Int      @id @default(autoincrement())
+  description    String   @db.Text
+  linksJson      String   @map("links_json") @db.Text
+  contactEmail   String   @map("contact_email") @db.VarChar(160)
+  contactPhone   String   @map("contact_phone") @db.VarChar(60)
+  contactAddress String   @map("contact_address") @db.VarChar(255)
+  socialJson     String   @map("social_json") @db.Text
+  copyrightText  String   @map("copyright_text") @db.VarChar(255)
+  isVisible      Boolean  @default(true) @map("is_visible")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("footer_settings")
+}
+
+model WebsiteSetting {
+  id                     Int      @id @default(autoincrement())
+  siteName               String   @map("site_name") @db.VarChar(120)
+  tagline                String   @db.VarChar(255)
+  logoUrl                String?  @map("logo_url") @db.VarChar(512)
+  faviconUrl             String?  @map("favicon_url") @db.VarChar(512)
+  contactEmail           String   @map("contact_email") @db.VarChar(160)
+  contactPhone           String   @map("contact_phone") @db.VarChar(60)
+  socialJson             String   @map("social_json") @db.Text
+  defaultMetaTitle       String   @map("default_meta_title") @db.VarChar(180)
+  defaultMetaDescription String   @map("default_meta_description") @db.VarChar(320)
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  @@map("website_settings")
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(120)
+  email     String   @db.VarChar(191)
+  subject   String   @db.VarChar(180)
+  message   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("contact_messages")
+}
+
+enum EmailProvider {
+  GMAIL_SMTP
+  CUSTOM_SMTP
+  SMTP_COMPATIBLE
+}
+
+enum EmailEncryptionMethod {
+  NONE
+  STARTTLS
+  TLS_SSL
+}
+
+enum EmailTestStatus {
+  SUCCESS
+  FAILED
+}
+
+model AuditLog {
+  id           Int      @id @default(autoincrement())
+  adminUserId  Int?     @map("admin_user_id")
+  adminEmail   String   @map("admin_email") @db.VarChar(191)
+  actionType   String   @map("action_type") @db.VarChar(80)
+  resourceType String   @map("resource_type") @db.VarChar(80)
+  resourceId   String?  @map("resource_id") @db.VarChar(80)
+  metadataJson String?  @map("metadata_json") @db.Text
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([actionType])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model EmailGatewaySetting {
+  id                            Int                   @id @default(autoincrement())
+  provider                      EmailProvider         @default(GMAIL_SMTP)
+  isEnabled                     Boolean               @default(false) @map("is_enabled")
+  smtpHost                      String                @default("smtp.gmail.com") @map("smtp_host") @db.VarChar(191)
+  smtpPort                      Int                   @default(587) @map("smtp_port")
+  smtpUsername                  String?               @map("smtp_username") @db.VarChar(191)
+  smtpPasswordEncrypted         String?               @map("smtp_password_encrypted") @db.Text
+  encryptionMethod              EmailEncryptionMethod @default(STARTTLS) @map("encryption_method")
+  senderEmail                   String                @default("noreply@ghurigo.local") @map("sender_email") @db.VarChar(191)
+  senderName                    String                @default("GhuriGo") @map("sender_name") @db.VarChar(120)
+  replyToEmail                  String?               @map("reply_to_email") @db.VarChar(191)
+  verificationEnabled           Boolean               @default(false) @map("verification_enabled")
+  verificationCodeExpiryMinutes Int                   @default(15) @map("verification_code_expiry_minutes")
+  resendCooldownSeconds         Int                   @default(60) @map("resend_cooldown_seconds")
+  maxVerificationAttempts       Int                   @default(5) @map("max_verification_attempts")
+  testEmailAddress              String?               @map("test_email_address") @db.VarChar(191)
+  lastTestStatus                EmailTestStatus?      @map("last_test_status")
+  lastTestMessage               String?               @map("last_test_message") @db.VarChar(500)
+  lastTestedAt                  DateTime?             @map("last_tested_at")
+  updatedByEmail                String?               @map("updated_by_email") @db.VarChar(191)
+  createdAt                     DateTime              @default(now()) @map("created_at")
+  updatedAt                     DateTime              @updatedAt @map("updated_at")
+
+  @@map("email_gateway_settings")
+}
