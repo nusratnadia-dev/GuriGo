@@ -88,7 +88,7 @@ export function CmsSectionRenderer({
               <div className="text-xs font-medium tracking-wide text-emerald-200">
                 Bangladesh Domestic Travel Planning · BDT Budget Estimation
               </div>
-              <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight leading-[1.08] text-white">
+              <h1 className="text-3xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight leading-[1.08] text-white">
                 {c.heading || 'Explore Bangladesh, Plan Smart, Travel Within Your Budget.'}
               </h1>
               {c.description && (

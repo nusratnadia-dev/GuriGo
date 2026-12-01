@@ -38,7 +38,7 @@ const ADMIN_NAV: AdminNavItem[] = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view', group: 'Operations' },
   { to: '/admin/users', label: 'Users', icon: Users, permission: 'users.manage', group: 'Operations' },
   { to: '/admin/trips', label: 'Trips', icon: Compass, permission: 'trips.manage', group: 'Operations' },
-  { to: '/admin/bookings', label: 'Demo Bookings', icon: CalendarCheck, permission: 'bookings.manage', group: 'Operations' },
+  { to: '/admin/bookings', label: 'Bookings', icon: CalendarCheck, permission: 'bookings.manage', group: 'Operations' },
   { to: '/admin/destinations', label: 'Destinations', icon: MapPin, permission: 'destinations.manage', group: 'Travel Data' },
   { to: '/admin/transport', label: 'Transport', icon: Bus, permission: 'transport.manage', group: 'Travel Data' },
   { to: '/admin/hotels', label: 'Hotels', icon: Building2, permission: 'hotels.manage', group: 'Travel Data' },
@@ -205,10 +205,10 @@ export function AdminLayout({
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-sm text-slate-500 truncate">
-              <Link to="/admin/dashboard" className="hover:text-slate-900">
+              <Link to="/admin/dashboard" className="hidden sm:inline hover:text-slate-900">
                 Admin
               </Link>
-              <span className="mx-2 text-slate-300">/</span>
+              <span className="hidden sm:inline mx-2 text-slate-300">/</span>
               <span className="font-semibold text-slate-900">{title}</span>
             </div>
           </div>
@@ -218,7 +218,8 @@ export function AdminLayout({
               to="/"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 border border-slate-200 hover:bg-slate-50 whitespace-nowrap"
             >
-              <span>View Public Site</span>
+              <span className="hidden sm:inline">View Public Site</span>
+              <span className="sm:hidden">Site</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           </div>

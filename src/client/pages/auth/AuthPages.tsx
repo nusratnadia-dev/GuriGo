@@ -63,7 +63,7 @@ export function LoginPage() {
   return (
     <AuthShell
       title="Sign In to GhuriGo"
-      subtitle="Access your saved Bangladesh travel plans, BDT estimates, and demo bookings."
+      subtitle="Access your saved Bangladesh travel plans, BDT estimates, and bookings."
     >
       {error && (
         <div className="p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-800">

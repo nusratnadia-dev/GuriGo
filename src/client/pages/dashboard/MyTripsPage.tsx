@@ -47,13 +47,13 @@ export function MyTripsPage() {
     setBusyId(tripId);
     setError(null);
     try {
-      const res = await apiRequest<{ booking: { id: number } }>('/api/user/bookings', {
+      const res = await apiRequest<{ booking: { id: number } }>('/api/payments/bookings', {
         method: 'POST',
         body: { tripId },
       });
-      navigate(`/dashboard/my-bookings/${res.booking.id}`);
+      navigate(`/dashboard/checkout/${res.booking.id}`);
     } catch (err: any) {
-      setError(err?.message || 'Unable to create demo booking.');
+      setError(err?.message || 'Unable to prepare booking.');
     } finally {
       setBusyId(null);
     }
@@ -66,7 +66,7 @@ export function MyTripsPage() {
           <div>
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">My Saved Trips</h1>
             <p className="text-sm text-slate-600 mt-0.5">
-              Reopen saved Bangladesh itineraries, adjust transport or rooms, or confirm a demo booking.
+              Reopen saved Bangladesh itineraries, adjust transport or rooms, or continue to booking &amp; payment.
             </p>
           </div>
           <Link
@@ -174,7 +174,7 @@ export function MyTripsPage() {
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#064E3B] hover:bg-[#065F46] disabled:opacity-50"
                       >
                         <CalendarCheck className="w-3.5 h-3.5" />
-                        <span>{busyId === trip.id ? 'Creating...' : 'Confirm Demo Booking'}</span>
+                        <span>{busyId === trip.id ? 'Preparing...' : 'Continue to Booking'}</span>
                       </button>
                     )}
                   </div>
@@ -246,13 +246,13 @@ export function TripDetailPage() {
     setBooking(true);
     setError(null);
     try {
-      const res = await apiRequest<{ booking: { id: number } }>('/api/user/bookings', {
+      const res = await apiRequest<{ booking: { id: number } }>('/api/payments/bookings', {
         method: 'POST',
         body: { tripId: trip.id },
       });
-      navigate(`/dashboard/my-bookings/${res.booking.id}`);
+      navigate(`/dashboard/checkout/${res.booking.id}`);
     } catch (err: any) {
-      setError(err?.message || 'Demo booking failed.');
+      setError(err?.message || 'Unable to prepare booking.');
     } finally {
       setBooking(false);
     }
@@ -300,7 +300,7 @@ export function TripDetailPage() {
                     onClick={handleBook}
                     className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-[#064E3B] hover:bg-[#065F46] disabled:opacity-50"
                   >
-                    {booking ? 'Confirming...' : 'Continue to Demo Booking'}
+                    {booking ? 'Preparing...' : 'Continue to Booking'}
                   </button>
                 )}
               </div>

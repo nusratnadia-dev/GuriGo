@@ -1,9 +1,14 @@
-import crypto from 'crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/client.ts';
 import { requireAuth, requireVerified, type AuthRequest } from '../middleware/auth.ts';
 import { calculateTripBudget, computeNights } from '../services/budget.service.ts';
+import {
+  createPendingBookingFromTrip,
+  getOwnedBookingWithTransactions,
+  mapBookingRow,
+  mapTransactionRow,
+} from '../services/payments/payment.service.ts';
 
 export const userRouter = Router();
 
@@ -247,30 +252,7 @@ userRouter.get('/dashboard', async (req: AuthRequest, res) => {
       },
       recentTrips: recentTrips.map(mapTripRow),
       upcomingTrips: upcomingTrips.map(mapTripRow),
-      recentBookings: recentBookings.map((b) => ({
-        id: Number(b.id),
-        bookingRef: b.booking_ref,
-        tripId: b.trip_id ? Number(b.trip_id) : null,
-        userId: Number(b.user_id),
-        sourceLocation: b.source_location,
-        destinationId: Number(b.destination_id),
-        destinationName: b.destination_name,
-        departureDate: b.departure_date,
-        returnDate: b.return_date,
-        tripType: b.trip_type,
-        travelers: Number(b.travelers),
-        nights: Number(b.nights),
-        transportSummary: b.transport_summary,
-        hotelSummary: b.hotel_summary,
-        roomSummary: b.room_summary,
-        numRooms: Number(b.num_rooms),
-        transportCost: Number(b.transport_cost),
-        hotelCost: Number(b.hotel_cost),
-        totalCost: Number(b.total_cost),
-        costPerPerson: Number(b.cost_per_person),
-        status: b.status,
-        createdAt: String(b.created_at),
-      })),
+      recentBookings: recentBookings.map((b) => mapBookingRow(b)),
     });
   } catch (error) {
     console.error('User dashboard error:', error);
@@ -390,6 +372,9 @@ userRouter.post('/trips', async (req: AuthRequest, res) => {
 userRouter.put('/trips/:id', async (req: AuthRequest, res) => {
   try {
     const tripId = Number(req.params.id);
+    if (!Number.isInteger(tripId) || tripId <= 0) {
+      return res.status(400).json({ error: 'Invalid trip ID.' });
+    }
     const existing = await db.queryOne<{ id: number }>(
       'SELECT id FROM trips WHERE id = ? AND user_id = ?',
       [tripId, req.user!.id]
@@ -449,6 +434,9 @@ userRouter.put('/trips/:id', async (req: AuthRequest, res) => {
 userRouter.delete('/trips/:id', async (req: AuthRequest, res) => {
   try {
     const tripId = Number(req.params.id);
+    if (!Number.isInteger(tripId) || tripId <= 0) {
+      return res.status(400).json({ error: 'Invalid trip ID.' });
+    }
     const result = await db.execute('DELETE FROM trips WHERE id = ? AND user_id = ?', [
       tripId,
       req.user!.id,
@@ -463,223 +451,99 @@ userRouter.delete('/trips/:id', async (req: AuthRequest, res) => {
   }
 });
 
-// List user's own Demo Bookings
+// List user's own Bookings (with latest payment transaction summary)
 userRouter.get('/bookings', async (req: AuthRequest, res) => {
   try {
     const rows = await db.query<any>(
       'SELECT * FROM demo_bookings WHERE user_id = ? ORDER BY created_at DESC',
       [req.user!.id]
     );
+    const txRows = await db.query<any>(
+      'SELECT * FROM payment_transactions WHERE user_id = ? ORDER BY id DESC',
+      [req.user!.id]
+    );
+    const txByBooking = new Map<number, ReturnType<typeof mapTransactionRow>[]>();
+    for (const tx of txRows) {
+      const mapped = mapTransactionRow(tx);
+      const list = txByBooking.get(mapped.bookingId) || [];
+      list.push(mapped);
+      txByBooking.set(mapped.bookingId, list);
+    }
+
     return res.json({
-      items: rows.map((b) => ({
-        id: Number(b.id),
-        bookingRef: b.booking_ref,
-        tripId: b.trip_id ? Number(b.trip_id) : null,
-        userId: Number(b.user_id),
-        sourceLocation: b.source_location,
-        destinationId: Number(b.destination_id),
-        destinationName: b.destination_name,
-        departureDate: b.departure_date,
-        returnDate: b.return_date,
-        tripType: b.trip_type,
-        travelers: Number(b.travelers),
-        nights: Number(b.nights),
-        transportSummary: b.transport_summary,
-        hotelSummary: b.hotel_summary,
-        roomSummary: b.room_summary,
-        numRooms: Number(b.num_rooms),
-        transportCost: Number(b.transport_cost),
-        hotelCost: Number(b.hotel_cost),
-        totalCost: Number(b.total_cost),
-        costPerPerson: Number(b.cost_per_person),
-        status: b.status,
-        createdAt: String(b.created_at),
-      })),
+      items: rows.map((b) => mapBookingRow(b, txByBooking.get(Number(b.id)) || [])),
     });
   } catch (error) {
     console.error('List bookings error:', error);
-    return res.status(500).json({ error: 'Unable to load demo bookings.' });
+    return res.status(500).json({ error: 'Unable to load bookings.' });
   }
 });
 
-// Get single Demo Booking (strict ownership)
+// Get single Booking (strict ownership + payment history)
 userRouter.get('/bookings/:id', async (req: AuthRequest, res) => {
   try {
     const bookingId = Number(req.params.id);
-    const b = await db.queryOne<any>(
-      'SELECT * FROM demo_bookings WHERE id = ? AND user_id = ?',
-      [bookingId, req.user!.id]
-    );
-    if (!b) {
-      return res.status(404).json({ error: 'Demo booking not found or access denied.' });
+    if (!Number.isInteger(bookingId) || bookingId <= 0) {
+      return res.status(400).json({ error: 'Invalid booking ID.' });
     }
-    return res.json({
-      booking: {
-        id: Number(b.id),
-        bookingRef: b.booking_ref,
-        tripId: b.trip_id ? Number(b.trip_id) : null,
-        userId: Number(b.user_id),
-        sourceLocation: b.source_location,
-        destinationId: Number(b.destination_id),
-        destinationName: b.destination_name,
-        departureDate: b.departure_date,
-        returnDate: b.return_date,
-        tripType: b.trip_type,
-        travelers: Number(b.travelers),
-        nights: Number(b.nights),
-        transportSummary: b.transport_summary,
-        hotelSummary: b.hotel_summary,
-        roomSummary: b.room_summary,
-        numRooms: Number(b.num_rooms),
-        transportCost: Number(b.transport_cost),
-        hotelCost: Number(b.hotel_cost),
-        totalCost: Number(b.total_cost),
-        costPerPerson: Number(b.cost_per_person),
-        status: b.status,
-        createdAt: String(b.created_at),
-      },
-    });
+    const booking = await getOwnedBookingWithTransactions(bookingId, req.user!.id);
+    if (!booking) {
+      return res.status(404).json({ error: 'Booking not found or access denied.' });
+    }
+    return res.json({ booking });
   } catch (error) {
     console.error('Get booking error:', error);
-    return res.status(500).json({ error: 'Unable to load demo booking details.' });
+    return res.status(500).json({ error: 'Unable to load booking details.' });
   }
 });
 
-// Create Demo Booking from an existing Trip ID (atomic SQL transaction with server recalculation)
+// Create Pending Booking from an existing Trip ID (requires payment verification to confirm)
 userRouter.post('/bookings', async (req: AuthRequest, res) => {
   try {
     const tripId = Number(req.body?.tripId);
     if (!Number.isInteger(tripId) || tripId <= 0) {
-      return res.status(400).json({ error: 'A valid saved tripId is required for demo booking.' });
+      return res.status(400).json({ error: 'A valid saved tripId is required to create a booking.' });
     }
 
-    const trip = await db.queryOne<any>(
-      `${TRIP_SELECT_SQL} WHERE t.id = ? AND t.user_id = ?`,
-      [tripId, req.user!.id]
-    );
-    if (!trip) {
-      return res.status(404).json({ error: 'Trip not found or access denied.' });
-    }
-    if (!trip.transport_option_id) {
-      return res.status(400).json({ error: 'Please select a sample transport option before confirming a demo booking.' });
-    }
-    if (!trip.room_type_id) {
-      return res.status(400).json({ error: 'Please select a sample hotel and room type before confirming a demo booking.' });
-    }
-
-    // Recompute authoritative total strictly from current trusted DB prices
-    const ticketPrice = Number(trip.current_transport_price || 0);
-    const roomPrice = Number(trip.current_room_price || 0);
-    const budget = calculateTripBudget({
-      ticketPrice,
-      tripType: trip.trip_type,
-      travelers: Number(trip.travelers),
-      roomPricePerNight: roomPrice,
-      numRooms: Number(trip.num_rooms),
-      nights: Number(trip.nights),
+    const booking = await createPendingBookingFromTrip({
+      userId: req.user!.id,
+      tripId,
     });
-
-    const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-    const bookingRef = `GG-${dateStamp}-${suffix}`;
-
-    const transportSummary = `${trip.company_name} — ${trip.route_name} (${trip.transport_category})`;
-    const hotelSummary = trip.hotel_name || 'Sample Hotel';
-    const roomSummary = `${trip.room_type_name} (${trip.beds_per_room} bed${Number(trip.beds_per_room) > 1 ? 's' : ''}/room)`;
-
-    const bookingId = await db.transaction(async (tx) => {
-      const insertRes = await tx.execute(
-        `INSERT INTO demo_bookings (
-          booking_ref, trip_id, user_id, source_location, destination_id, destination_name,
-          departure_date, return_date, trip_type, travelers, nights,
-          transport_summary, hotel_summary, room_summary, num_rooms,
-          transport_cost, hotel_cost, total_cost, cost_per_person, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED')`,
-        [
-          bookingRef,
-          trip.id,
-          req.user!.id,
-          trip.source_location,
-          trip.destination_id,
-          trip.destination_name,
-          trip.departure_date,
-          trip.return_date,
-          trip.trip_type,
-          Number(trip.travelers),
-          Number(trip.nights),
-          transportSummary,
-          hotelSummary,
-          roomSummary,
-          Number(trip.num_rooms),
-          budget.transportCost,
-          budget.hotelCost,
-          budget.totalBudget,
-          budget.costPerPerson,
-        ]
-      );
-
-      await tx.execute(
-        `UPDATE trips SET status = 'BOOKED', transport_cost = ?, hotel_cost = ?, total_budget = ?, cost_per_person = ? WHERE id = ? AND user_id = ?`,
-        [
-          budget.transportCost,
-          budget.hotelCost,
-          budget.totalBudget,
-          budget.costPerPerson,
-          trip.id,
-          req.user!.id,
-        ]
-      );
-
-      return insertRes.insertId;
-    });
-
-    const created = await db.queryOne<any>('SELECT * FROM demo_bookings WHERE id = ?', [bookingId]);
     return res.status(201).json({
-      booking: {
-        id: Number(created!.id),
-        bookingRef: created!.booking_ref,
-        tripId: created!.trip_id ? Number(created!.trip_id) : null,
-        userId: Number(created!.user_id),
-        sourceLocation: created!.source_location,
-        destinationId: Number(created!.destination_id),
-        destinationName: created!.destination_name,
-        departureDate: created!.departure_date,
-        returnDate: created!.return_date,
-        tripType: created!.trip_type,
-        travelers: Number(created!.travelers),
-        nights: Number(created!.nights),
-        transportSummary: created!.transport_summary,
-        hotelSummary: created!.hotel_summary,
-        roomSummary: created!.room_summary,
-        numRooms: Number(created!.num_rooms),
-        transportCost: Number(created!.transport_cost),
-        hotelCost: Number(created!.hotel_cost),
-        totalCost: Number(created!.total_cost),
-        costPerPerson: Number(created!.cost_per_person),
-        status: created!.status,
-        createdAt: String(created!.created_at),
-      },
-      notice: 'DEMO BOOKING CONFIRMED — NOT A REAL RESERVATION.',
+      booking,
+      message: 'Booking created. Complete payment to confirm your reservation.',
     });
   } catch (error: any) {
-    console.error('Create demo booking error:', error);
-    return res.status(500).json({ error: error?.message || 'Unable to confirm demo booking.' });
+    const msg = error?.message || 'Unable to create booking.';
+    return res.status(msg.includes('not found') ? 404 : 400).json({ error: msg });
   }
 });
 
 userRouter.patch('/bookings/:id/cancel', async (req: AuthRequest, res) => {
   try {
     const bookingId = Number(req.params.id);
+    if (!Number.isInteger(bookingId) || bookingId <= 0) {
+      return res.status(400).json({ error: 'Invalid booking ID.' });
+    }
+    const nowSql = db.driver === 'mysql' ? 'NOW()' : "datetime('now')";
     const result = await db.execute(
-      "UPDATE demo_bookings SET status = 'CANCELLED' WHERE id = ? AND user_id = ?",
+      `UPDATE demo_bookings
+       SET status = 'CANCELLED', cancelled_at = ${nowSql}
+       WHERE id = ? AND user_id = ? AND status != 'CANCELLED'`,
       [bookingId, req.user!.id]
     );
     if (result.affectedRows === 0) {
-      return res.status(404).json({ error: 'Demo booking not found.' });
+      return res.status(404).json({ error: 'Booking not found or already cancelled.' });
     }
-    return res.json({ message: 'Demo booking cancelled.' });
+    await db.execute(
+      `UPDATE payment_transactions
+       SET status = 'CANCELLED', updated_at = ${nowSql}
+       WHERE booking_id = ? AND user_id = ? AND status IN ('PENDING', 'PROCESSING')`,
+      [bookingId, req.user!.id]
+    );
+    return res.json({ message: 'Booking cancelled.' });
   } catch (error) {
     console.error('Cancel booking error:', error);
-    return res.status(500).json({ error: 'Unable to cancel demo booking.' });
+    return res.status(500).json({ error: 'Unable to cancel booking.' });
   }
 });

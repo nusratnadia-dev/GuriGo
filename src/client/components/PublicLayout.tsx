@@ -37,7 +37,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex flex-col bg-[#F8FAF9] text-slate-900">
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 sm:gap-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <Link
             to="/"
@@ -98,7 +98,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
                 {item.label}
               </Link>
             ))}
-            <div className="pt-2 border-t border-slate-100 flex gap-3">
+            <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-3">
               <Link
                 to={primaryActionPath}
                 onClick={() => setMobileOpen(false)}
@@ -154,7 +154,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
 
             <div className="md:col-span-4 space-y-3">
               <h3 className="text-sm font-semibold text-white">Contact</h3>
-              <div className="space-y-1.5 text-sm text-emerald-100/80">
+              <div className="space-y-1.5 text-sm text-emerald-100/80 break-words">
                 <p>{footer?.contactAddress || 'Dhanmondi, Dhaka, Bangladesh'}</p>
                 <p>{footer?.contactEmail || settings?.contactEmail || 'hello@ghurigo.com.bd'}</p>
                 <p className="tabular-nums">{footer?.contactPhone || settings?.contactPhone || '+880 1700-000000'}</p>

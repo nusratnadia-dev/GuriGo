@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { Router } from 'express';
+import multer from 'multer';
+import { Router, type NextFunction, type Response } from 'express';
 import { z } from 'zod';
 import { ALL_ADMIN_PERMISSIONS } from '../../shared/types.ts';
 import { db } from '../db/client.ts';
@@ -22,8 +23,31 @@ import {
   buildWelcomeEmailTemplate,
 } from '../services/email.templates.ts';
 import { getVerificationPolicy } from '../services/verification-policy.ts';
+import {
+  deleteUserAvatarStorage,
+  MAX_AVATAR_BYTES,
+  sanitizeAndProcessAvatar,
+  saveUserAvatar,
+} from '../services/storage.service.ts';
 
 export const authRouter = Router();
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_AVATAR_BYTES },
+});
+
+function handleAvatarUploadMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+  avatarUpload.single('avatar')(req, res, (err: any) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        error: `Profile image must be smaller than ${Math.round(MAX_AVATAR_BYTES / (1024 * 1024))} MB.`,
+      });
+    }
+    return res.status(400).json({ error: err?.message || 'Unable to process uploaded image.' });
+  });
+}
 
 const registerSchema = z
   .object({
@@ -515,6 +539,99 @@ authRouter.patch('/profile', requireAuth, async (req: AuthRequest, res) => {
   } catch (error) {
     console.error('Profile update error:', error);
     return res.status(500).json({ error: 'Failed to update profile.' });
+  }
+});
+
+// User-only Profile Avatar Upload / Replace (strictly forbidden for ADMIN / SUPER_ADMIN)
+authRouter.post(
+  '/profile/avatar',
+  requireAuth,
+  (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (req.user?.role !== 'USER') {
+      return res.status(403).json({
+        error: 'Profile picture upload is restricted to normal registered traveler accounts.',
+      });
+    }
+    return next();
+  },
+  handleAvatarUploadMiddleware,
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const file = req.file;
+      if (!file) {
+        return res.status(400).json({ error: 'Please select a JPG, PNG, or WebP image file.' });
+      }
+
+      const processed = await sanitizeAndProcessAvatar({
+        buffer: file.buffer,
+        originalName: file.originalname,
+        declaredMime: file.mimetype,
+      });
+
+      const currentRow = await db.queryOne<DbUserRow>('SELECT * FROM users WHERE id = ?', [
+        req.user!.id,
+      ]);
+      if (!currentRow) {
+        return res.status(404).json({ error: 'User account not found.' });
+      }
+
+      const stored = await saveUserAvatar({
+        userId: req.user!.id,
+        previousStorageKey: currentRow.avatar_storage_key ?? null,
+        buffer: processed.buffer,
+        mime: processed.mime,
+        ext: processed.ext,
+      });
+
+      await db.execute(
+        'UPDATE users SET avatar_url = ?, avatar_storage_key = ? WHERE id = ?',
+        [stored.avatarUrl, stored.storageKey, req.user!.id]
+      );
+
+      const updated = await db.queryOne<DbUserRow>('SELECT * FROM users WHERE id = ?', [req.user!.id]);
+      return res.json({
+        user: toPublicUser(updated!),
+        message: 'Profile picture updated successfully.',
+      });
+    } catch (error: any) {
+      return res.status(400).json({ error: error?.message || 'Unable to upload profile picture.' });
+    }
+  }
+);
+
+// User-only Profile Avatar Removal
+authRouter.delete('/profile/avatar', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    if (req.user?.role !== 'USER') {
+      return res.status(403).json({
+        error: 'Profile picture management is restricted to normal registered traveler accounts.',
+      });
+    }
+
+    const currentRow = await db.queryOne<DbUserRow>('SELECT * FROM users WHERE id = ?', [
+      req.user!.id,
+    ]);
+    if (!currentRow) {
+      return res.status(404).json({ error: 'User account not found.' });
+    }
+
+    await deleteUserAvatarStorage({
+      userId: req.user!.id,
+      storageKey: currentRow.avatar_storage_key ?? null,
+    });
+
+    await db.execute('UPDATE users SET avatar_url = NULL, avatar_storage_key = NULL WHERE id = ?', [
+      req.user!.id,
+    ]);
+
+    const updated = await db.queryOne<DbUserRow>('SELECT * FROM users WHERE id = ?', [req.user!.id]);
+    return res.json({
+      user: toPublicUser(updated!),
+      message: 'Profile picture removed.',
+    });
+  } catch (error) {
+    console.error('Remove profile avatar error:', error);
+    return res.status(500).json({ error: 'Unable to remove profile picture.' });
   }
 });
 

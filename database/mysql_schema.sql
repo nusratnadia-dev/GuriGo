@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `phone` VARCHAR(40) NULL,
   `home_city` VARCHAR(100) NULL,
   `bio` TEXT NULL,
+  `avatar_url` VARCHAR(512) NULL,
+  `avatar_storage_key` VARCHAR(255) NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX `idx_users_email` (`email`),
@@ -186,7 +188,7 @@ CREATE TABLE IF NOT EXISTS `trips` (
   CONSTRAINT `fk_trips_room` FOREIGN KEY (`room_type_id`) REFERENCES `room_types`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- 11. Demo Bookings (Not Real Reservations)
+-- 11. Travel Bookings & Payment Summaries
 CREATE TABLE IF NOT EXISTS `demo_bookings` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
   `booking_ref` VARCHAR(40) NOT NULL UNIQUE,
@@ -208,12 +210,64 @@ CREATE TABLE IF NOT EXISTS `demo_bookings` (
   `hotel_cost` DECIMAL(12, 2) NOT NULL,
   `total_cost` DECIMAL(12, 2) NOT NULL,
   `cost_per_person` DECIMAL(12, 2) NOT NULL,
-  `status` ENUM('CONFIRMED', 'CANCELLED') NOT NULL DEFAULT 'CONFIRMED',
+  `status` ENUM('PENDING_PAYMENT', 'CONFIRMED', 'FAILED', 'CANCELLED', 'EXPIRED') NOT NULL DEFAULT 'PENDING_PAYMENT',
+  `payment_status` ENUM('PENDING', 'PROCESSING', 'PAID', 'FAILED', 'CANCELLED', 'EXPIRED', 'REFUNDED') NOT NULL DEFAULT 'PENDING',
+  `payment_method` ENUM('BKASH', 'NAGAD', 'CARD') NULL,
+  `paid_amount` DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'BDT',
+  `confirmed_at` DATETIME NULL,
+  `cancelled_at` DATETIME NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX `idx_bookings_user` (`user_id`),
   INDEX `idx_bookings_ref` (`booking_ref`),
+  INDEX `idx_bookings_payment_status` (`payment_status`),
   CONSTRAINT `fk_bookings_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_bookings_trip` FOREIGN KEY (`trip_id`) REFERENCES `trips`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- 11b. Persistent User Profile Avatars (DB fallback object storage)
+CREATE TABLE IF NOT EXISTS `user_profile_images` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `user_id` INT NOT NULL UNIQUE,
+  `storage_key` VARCHAR(255) NOT NULL UNIQUE,
+  `mime_type` VARCHAR(80) NOT NULL,
+  `size_bytes` INT NOT NULL,
+  `image_data` LONGBLOB NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_profile_img_key` (`storage_key`),
+  CONSTRAINT `fk_profile_img_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- 11c. Payment Transactions (bKash, Nagad, Cards via Gateway Verification)
+CREATE TABLE IF NOT EXISTS `payment_transactions` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `booking_id` INT NOT NULL,
+  `user_id` INT NOT NULL,
+  `tran_id` VARCHAR(80) NOT NULL UNIQUE,
+  `payment_method` ENUM('BKASH', 'NAGAD', 'CARD') NOT NULL,
+  `gateway_provider` ENUM('SSLCOMMERZ', 'BKASH_DIRECT', 'NAGAD_DIRECT') NOT NULL,
+  `amount` DECIMAL(12, 2) NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'BDT',
+  `status` ENUM('PENDING', 'PROCESSING', 'PAID', 'FAILED', 'CANCELLED', 'EXPIRED', 'REFUNDED') NOT NULL DEFAULT 'PENDING',
+  `gateway_session_key` VARCHAR(255) NULL,
+  `gateway_val_id` VARCHAR(255) NULL,
+  `gateway_tran_id` VARCHAR(255) NULL,
+  `card_type` VARCHAR(100) NULL,
+  `card_issuer` VARCHAR(120) NULL,
+  `bank_tran_id` VARCHAR(160) NULL,
+  `failure_reason` VARCHAR(500) NULL,
+  `raw_callback_json` LONGTEXT NULL,
+  `verified_at` DATETIME NULL,
+  `expires_at` DATETIME NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX `idx_pay_booking` (`booking_id`),
+  INDEX `idx_pay_user` (`user_id`),
+  INDEX `idx_pay_status` (`status`),
+  INDEX `idx_pay_gateway_tran` (`gateway_tran_id`),
+  CONSTRAINT `fk_pay_booking` FOREIGN KEY (`booking_id`) REFERENCES `demo_bookings`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_pay_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- 12. CMS Pages

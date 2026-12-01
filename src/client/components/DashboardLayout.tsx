@@ -13,6 +13,7 @@ import {
 import React, { useState } from 'react';
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.tsx';
+import { UserAvatar } from './UserAvatar.tsx';
 
 const navLinks = [
   { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -95,9 +96,14 @@ export function DashboardLayout({
         </nav>
 
         <div className="p-4 border-t border-slate-200">
-          <div className="mb-3 px-2">
-            <div className="text-sm font-semibold text-slate-900 truncate">{user.fullName}</div>
-            <div className="text-xs text-slate-500 truncate">{user.email}</div>
+          <div className="mb-3 px-2 flex items-center gap-3">
+            {user.role === 'USER' && (
+              <UserAvatar src={user.avatarUrl} name={user.fullName} size="md" />
+            )}
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-slate-900 truncate">{user.fullName}</div>
+              <div className="text-xs text-slate-500 truncate">{user.email}</div>
+            </div>
           </div>
           <button
             type="button"
@@ -147,7 +153,16 @@ export function DashboardLayout({
                 );
               })}
             </nav>
-            <div className="p-4 border-t border-slate-200">
+            <div className="p-4 border-t border-slate-200 space-y-3">
+              <div className="px-2 flex items-center gap-3">
+                {user.role === 'USER' && (
+                  <UserAvatar src={user.avatarUrl} name={user.fullName} size="md" />
+                )}
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-slate-900 truncate">{user.fullName}</div>
+                  <div className="text-xs text-slate-500 truncate">{user.email}</div>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -174,15 +189,15 @@ export function DashboardLayout({
               <Menu className="w-5 h-5" />
             </button>
             <div className="text-sm text-slate-500 truncate">
-              <Link to="/dashboard" className="hover:text-slate-900">
+              <Link to="/dashboard" className="hidden sm:inline hover:text-slate-900">
                 Dashboard
               </Link>
-              <span className="mx-2 text-slate-300">/</span>
+              <span className="hidden sm:inline mx-2 text-slate-300">/</span>
               <span className="font-semibold text-slate-900">{title}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link
               to="/destinations"
               className="hidden sm:inline-block text-sm font-medium text-slate-600 hover:text-[#064E3B] whitespace-nowrap"
@@ -191,10 +206,15 @@ export function DashboardLayout({
             </Link>
             <Link
               to="/dashboard/plan-trip"
-              className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#064E3B] hover:bg-[#065F46] transition-colors whitespace-nowrap"
+              className="px-2.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white bg-[#064E3B] hover:bg-[#065F46] transition-colors whitespace-nowrap"
             >
-              Plan a Trip
+              Plan Trip
             </Link>
+            {user.role === 'USER' && (
+              <Link to="/dashboard/profile" aria-label="Open profile" className="shrink-0">
+                <UserAvatar src={user.avatarUrl} name={user.fullName} size="sm" />
+              </Link>
+            )}
           </div>
         </header>
 

@@ -182,7 +182,7 @@ export function DestinationsPage() {
             </div>
 
             {totalPages > 1 && (
-              <div className="mt-10 flex items-center justify-between border-t border-slate-200 pt-6 text-sm">
+              <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-6 text-sm">
                 <span className="text-slate-600 tabular-nums">
                   Page {page} of {totalPages} ({total} destinations)
                 </span>

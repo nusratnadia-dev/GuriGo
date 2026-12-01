@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS users (
   phone TEXT NULL,
   home_city TEXT NULL,
   bio TEXT NULL,
+  avatar_url TEXT NULL,
+  avatar_storage_key TEXT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -221,11 +223,58 @@ CREATE TABLE IF NOT EXISTS demo_bookings (
   hotel_cost REAL NOT NULL,
   total_cost REAL NOT NULL,
   cost_per_person REAL NOT NULL,
-  status TEXT NOT NULL DEFAULT 'CONFIRMED' CHECK(status IN ('CONFIRMED','CANCELLED')),
+  status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT' CHECK(status IN ('PENDING_PAYMENT','CONFIRMED','FAILED','CANCELLED','EXPIRED')),
+  payment_status TEXT NOT NULL DEFAULT 'PENDING' CHECK(payment_status IN ('PENDING','PROCESSING','PAID','FAILED','CANCELLED','EXPIRED','REFUNDED')),
+  payment_method TEXT NULL CHECK(payment_method IS NULL OR payment_method IN ('BKASH','NAGAD','CARD')),
+  paid_amount REAL NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'BDT',
+  confirmed_at TEXT NULL,
+  cancelled_at TEXT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_bookings_user ON demo_bookings(user_id);
 CREATE INDEX IF NOT EXISTS idx_bookings_ref ON demo_bookings(booking_ref);
+CREATE INDEX IF NOT EXISTS idx_bookings_payment_status ON demo_bookings(payment_status);
+
+CREATE TABLE IF NOT EXISTS user_profile_images (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  storage_key TEXT NOT NULL UNIQUE,
+  mime_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  image_data BLOB NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_profile_img_key ON user_profile_images(storage_key);
+
+CREATE TABLE IF NOT EXISTS payment_transactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_id INTEGER NOT NULL REFERENCES demo_bookings(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tran_id TEXT NOT NULL UNIQUE,
+  payment_method TEXT NOT NULL CHECK(payment_method IN ('BKASH','NAGAD','CARD')),
+  gateway_provider TEXT NOT NULL CHECK(gateway_provider IN ('SSLCOMMERZ','BKASH_DIRECT','NAGAD_DIRECT')),
+  amount REAL NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'BDT',
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING','PROCESSING','PAID','FAILED','CANCELLED','EXPIRED','REFUNDED')),
+  gateway_session_key TEXT NULL,
+  gateway_val_id TEXT NULL,
+  gateway_tran_id TEXT NULL,
+  card_type TEXT NULL,
+  card_issuer TEXT NULL,
+  bank_tran_id TEXT NULL,
+  failure_reason TEXT NULL,
+  raw_callback_json TEXT NULL,
+  verified_at TEXT NULL,
+  expires_at TEXT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_pay_booking ON payment_transactions(booking_id);
+CREATE INDEX IF NOT EXISTS idx_pay_user ON payment_transactions(user_id);
+CREATE INDEX IF NOT EXISTS idx_pay_status ON payment_transactions(status);
+CREATE INDEX IF NOT EXISTS idx_pay_gateway_tran ON payment_transactions(gateway_tran_id);
 
 CREATE TABLE IF NOT EXISTS cms_pages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -446,6 +495,38 @@ class DatabaseManager implements SqlExecutor {
       { table: 'verification_tokens', col: 'code_hash', def: 'VARCHAR(128) NULL AFTER token_hash' },
       { table: 'verification_tokens', col: 'attempts', def: 'INT NOT NULL DEFAULT 0 AFTER code_hash' },
       { table: 'verification_tokens', col: 'max_attempts', def: 'INT NOT NULL DEFAULT 5 AFTER attempts' },
+      { table: 'users', col: 'avatar_url', def: 'VARCHAR(512) NULL AFTER bio' },
+      { table: 'users', col: 'avatar_storage_key', def: 'VARCHAR(255) NULL AFTER avatar_url' },
+      {
+        table: 'demo_bookings',
+        col: 'payment_status',
+        def: "ENUM('PENDING', 'PROCESSING', 'PAID', 'FAILED', 'CANCELLED', 'EXPIRED', 'REFUNDED') NOT NULL DEFAULT 'PENDING' AFTER status",
+      },
+      {
+        table: 'demo_bookings',
+        col: 'payment_method',
+        def: "ENUM('BKASH', 'NAGAD', 'CARD') NULL AFTER payment_status",
+      },
+      {
+        table: 'demo_bookings',
+        col: 'paid_amount',
+        def: 'DECIMAL(12, 2) NOT NULL DEFAULT 0.00 AFTER payment_method',
+      },
+      {
+        table: 'demo_bookings',
+        col: 'currency',
+        def: "VARCHAR(10) NOT NULL DEFAULT 'BDT' AFTER paid_amount",
+      },
+      {
+        table: 'demo_bookings',
+        col: 'confirmed_at',
+        def: 'DATETIME NULL AFTER currency',
+      },
+      {
+        table: 'demo_bookings',
+        col: 'cancelled_at',
+        def: 'DATETIME NULL AFTER confirmed_at',
+      },
     ];
     for (const c of cols) {
       const [rows] = await this.mysqlPool.query<any[]>(
@@ -455,6 +536,16 @@ class DatabaseManager implements SqlExecutor {
       if (!rows[0]?.cnt) {
         await this.mysqlPool.query(`ALTER TABLE \`${c.table}\` ADD COLUMN \`${c.col}\` ${c.def}`);
       }
+    }
+
+    const [bookingStatusColRows] = await this.mysqlPool.query<any[]>(
+      `SELECT COLUMN_TYPE AS columnType FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'demo_bookings' AND COLUMN_NAME = 'status'`
+    );
+    const bookingStatusType = String(bookingStatusColRows[0]?.columnType || '');
+    if (bookingStatusType && !bookingStatusType.includes('PENDING_PAYMENT')) {
+      await this.mysqlPool.query(
+        `ALTER TABLE \`demo_bookings\` MODIFY COLUMN \`status\` ENUM('PENDING_PAYMENT', 'CONFIRMED', 'FAILED', 'CANCELLED', 'EXPIRED') NOT NULL DEFAULT 'PENDING_PAYMENT'`
+      );
     }
 
     const [providerColRows] = await this.mysqlPool.query<any[]>(
@@ -480,6 +571,79 @@ class DatabaseManager implements SqlExecutor {
     }
     if (!names.has('max_attempts')) {
       this.sqliteDb.exec('ALTER TABLE verification_tokens ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 5');
+    }
+
+    const userCols = this.sqliteDb.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>;
+    const userColNames = new Set(userCols.map((r) => r.name));
+    if (!userColNames.has('avatar_url')) {
+      this.sqliteDb.exec('ALTER TABLE users ADD COLUMN avatar_url TEXT NULL');
+    }
+    if (!userColNames.has('avatar_storage_key')) {
+      this.sqliteDb.exec('ALTER TABLE users ADD COLUMN avatar_storage_key TEXT NULL');
+    }
+
+    const bookingSchemaRow = this.sqliteDb
+      .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'demo_bookings'`)
+      .get() as { sql?: string } | undefined;
+    if (bookingSchemaRow?.sql && !bookingSchemaRow.sql.includes('PENDING_PAYMENT')) {
+      this.sqliteDb.exec('BEGIN');
+      try {
+        this.sqliteDb.exec(`
+          CREATE TABLE demo_bookings_next (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            booking_ref TEXT NOT NULL UNIQUE,
+            trip_id INTEGER NULL REFERENCES trips(id) ON DELETE SET NULL,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            source_location TEXT NOT NULL,
+            destination_id INTEGER NOT NULL,
+            destination_name TEXT NOT NULL,
+            departure_date TEXT NOT NULL,
+            return_date TEXT NULL,
+            trip_type TEXT NOT NULL CHECK(trip_type IN ('ONE_WAY','ROUND_TRIP')),
+            travelers INTEGER NOT NULL,
+            nights INTEGER NOT NULL,
+            transport_summary TEXT NOT NULL,
+            hotel_summary TEXT NOT NULL,
+            room_summary TEXT NOT NULL,
+            num_rooms INTEGER NOT NULL,
+            transport_cost REAL NOT NULL,
+            hotel_cost REAL NOT NULL,
+            total_cost REAL NOT NULL,
+            cost_per_person REAL NOT NULL,
+            status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT' CHECK(status IN ('PENDING_PAYMENT','CONFIRMED','FAILED','CANCELLED','EXPIRED')),
+            payment_status TEXT NOT NULL DEFAULT 'PENDING' CHECK(payment_status IN ('PENDING','PROCESSING','PAID','FAILED','CANCELLED','EXPIRED','REFUNDED')),
+            payment_method TEXT NULL CHECK(payment_method IS NULL OR payment_method IN ('BKASH','NAGAD','CARD')),
+            paid_amount REAL NOT NULL DEFAULT 0,
+            currency TEXT NOT NULL DEFAULT 'BDT',
+            confirmed_at TEXT NULL,
+            cancelled_at TEXT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+          );
+          INSERT INTO demo_bookings_next (
+            id, booking_ref, trip_id, user_id, source_location, destination_id, destination_name,
+            departure_date, return_date, trip_type, travelers, nights,
+            transport_summary, hotel_summary, room_summary, num_rooms,
+            transport_cost, hotel_cost, total_cost, cost_per_person, status,
+            payment_status, paid_amount, currency, created_at
+          )
+          SELECT
+            id, booking_ref, trip_id, user_id, source_location, destination_id, destination_name,
+            departure_date, return_date, trip_type, travelers, nights,
+            transport_summary, hotel_summary, room_summary, num_rooms,
+            transport_cost, hotel_cost, total_cost, cost_per_person, status,
+            'PENDING', 0, 'BDT', created_at
+          FROM demo_bookings;
+          DROP TABLE demo_bookings;
+          ALTER TABLE demo_bookings_next RENAME TO demo_bookings;
+          CREATE INDEX IF NOT EXISTS idx_bookings_user ON demo_bookings(user_id);
+          CREATE INDEX IF NOT EXISTS idx_bookings_ref ON demo_bookings(booking_ref);
+          CREATE INDEX IF NOT EXISTS idx_bookings_payment_status ON demo_bookings(payment_status);
+        `);
+        this.sqliteDb.exec('COMMIT');
+      } catch (err) {
+        this.sqliteDb.exec('ROLLBACK');
+        throw err;
+      }
     }
 
     const gatewaySchemaRow = this.sqliteDb

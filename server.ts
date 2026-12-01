@@ -7,6 +7,7 @@ import { db } from './src/server/db/client.ts';
 import { seedDatabase } from './src/server/db/seed.ts';
 import { adminRouter } from './src/server/routes/admin.routes.ts';
 import { authRouter } from './src/server/routes/auth.routes.ts';
+import { paymentRouter } from './src/server/routes/payment.routes.ts';
 import { publicRouter } from './src/server/routes/public.routes.ts';
 import { userRouter } from './src/server/routes/user.routes.ts';
 import { isEmailGatewayConfiguredForProduction } from './src/server/services/email.service.ts';
@@ -50,6 +51,14 @@ async function startServer() {
   const PORT = Number(process.env.PORT || 3000);
 
   app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=()');
+    next();
+  });
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
 
@@ -67,6 +76,7 @@ async function startServer() {
   app.use('/api/auth', authRouter);
   app.use('/api/public', publicRouter);
   app.use('/api/user', userRouter);
+  app.use('/api/payments', paymentRouter);
   app.use('/api/admin', adminRouter);
 
   // Clean JSON 404 for unknown API paths

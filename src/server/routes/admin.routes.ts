@@ -18,6 +18,7 @@ import {
   type DbUserRow,
 } from '../middleware/auth.ts';
 import { invalidatePublicCache } from '../services/cache.service.ts';
+import { mapBookingRow } from '../services/payments/payment.service.ts';
 import { emailSettingsRouter } from './email.routes.ts';
 
 export const adminRouter = Router();
@@ -449,7 +450,13 @@ adminRouter.get('/bookings', requireAdmin('bookings.manage'), async (req, res) =
       where.push('(LOWER(b.booking_ref) LIKE ? OR LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(b.destination_name) LIKE ?)');
       params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
     }
-    if (status === 'CONFIRMED' || status === 'CANCELLED') {
+    if (
+      status === 'PENDING_PAYMENT' ||
+      status === 'CONFIRMED' ||
+      status === 'FAILED' ||
+      status === 'CANCELLED' ||
+      status === 'EXPIRED'
+    ) {
       where.push('b.status = ?');
       params.push(status);
     }
@@ -464,36 +471,11 @@ adminRouter.get('/bookings', requireAdmin('bookings.manage'), async (req, res) =
     );
 
     return res.json({
-      items: rows.map((b) => ({
-        id: Number(b.id),
-        bookingRef: b.booking_ref,
-        tripId: b.trip_id ? Number(b.trip_id) : null,
-        userId: Number(b.user_id),
-        userName: b.user_name,
-        userEmail: b.user_email,
-        sourceLocation: b.source_location,
-        destinationId: Number(b.destination_id),
-        destinationName: b.destination_name,
-        departureDate: b.departure_date,
-        returnDate: b.return_date,
-        tripType: b.trip_type,
-        travelers: Number(b.travelers),
-        nights: Number(b.nights),
-        transportSummary: b.transport_summary,
-        hotelSummary: b.hotel_summary,
-        roomSummary: b.room_summary,
-        numRooms: Number(b.num_rooms),
-        transportCost: Number(b.transport_cost),
-        hotelCost: Number(b.hotel_cost),
-        totalCost: Number(b.total_cost),
-        costPerPerson: Number(b.cost_per_person),
-        status: b.status,
-        createdAt: String(b.created_at),
-      })),
+      items: rows.map((b) => mapBookingRow(b)),
     });
   } catch (error) {
     console.error('Admin bookings error:', error);
-    return res.status(500).json({ error: 'Unable to load demo bookings.' });
+    return res.status(500).json({ error: 'Unable to load bookings.' });
   }
 });
 

@@ -4,7 +4,17 @@ export type DestinationStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type TransportCategory = 'BUS' | 'TRAIN' | 'AIRPLANE';
 export type TripType = 'ONE_WAY' | 'ROUND_TRIP';
 export type TripStatus = 'DRAFT' | 'SAVED' | 'BOOKED';
-export type BookingStatus = 'CONFIRMED' | 'CANCELLED';
+export type BookingStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
+export type PaymentMethod = 'BKASH' | 'NAGAD' | 'CARD';
+export type PaymentGatewayProvider = 'SSLCOMMERZ' | 'BKASH_DIRECT' | 'NAGAD_DIRECT';
+export type PaymentStatus =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'PAID'
+  | 'FAILED'
+  | 'CANCELLED'
+  | 'EXPIRED'
+  | 'REFUNDED';
 export type CmsStatus = 'DRAFT' | 'PUBLISHED' | 'UNPUBLISHED';
 
 export const ALL_ADMIN_PERMISSIONS = [
@@ -37,6 +47,7 @@ export interface PublicUser {
   phone: string | null;
   homeCity: string | null;
   bio: string | null;
+  avatarUrl: string | null;
   createdAt: string;
 }
 
@@ -158,6 +169,27 @@ export interface TripRecord {
   updatedAt: string;
 }
 
+export interface PaymentTransactionRecord {
+  id: number;
+  bookingId: number;
+  tranId: string;
+  paymentMethod: PaymentMethod;
+  gatewayProvider: PaymentGatewayProvider;
+  amount: number;
+  currency: string;
+  status: PaymentStatus;
+  gatewayValId: string | null;
+  gatewayTranId: string | null;
+  cardType: string | null;
+  cardIssuer: string | null;
+  bankTranId: string | null;
+  failureReason: string | null;
+  verifiedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DemoBookingRecord {
   id: number;
   bookingRef: string;
@@ -182,8 +214,18 @@ export interface DemoBookingRecord {
   totalCost: number;
   costPerPerson: number;
   status: BookingStatus;
+  paymentStatus: PaymentStatus;
+  paymentMethod: PaymentMethod | null;
+  paidAmount: number;
+  currency: string;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+  latestTransaction?: PaymentTransactionRecord | null;
+  transactions?: PaymentTransactionRecord[];
   createdAt: string;
 }
+
+export type BookingRecord = DemoBookingRecord;
 
 export type CmsSectionType =
   | 'HERO'

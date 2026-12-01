@@ -30,6 +30,7 @@ import { DashboardOverviewPage } from './client/pages/dashboard/DashboardOvervie
 import { PlanTripPage } from './client/pages/dashboard/PlanTripPage';
 import { MyTripsPage, TripDetailPage } from './client/pages/dashboard/MyTripsPage';
 import { BookingDetailPage, MyBookingsPage } from './client/pages/dashboard/MyBookingsPage';
+import { CheckoutPage } from './client/pages/dashboard/CheckoutPage';
 import { ProfilePage, SettingsPage } from './client/pages/dashboard/ProfileSettingsPages';
 
 // Admin Panel Pages
@@ -135,6 +136,7 @@ export default function App() {
             <Route path="/dashboard/my-trips/:id" element={<TripDetailPage />} />
             <Route path="/dashboard/my-bookings" element={<MyBookingsPage />} />
             <Route path="/dashboard/my-bookings/:id" element={<BookingDetailPage />} />
+            <Route path="/dashboard/checkout/:bookingId" element={<CheckoutPage />} />
             <Route path="/dashboard/profile" element={<ProfilePage />} />
             <Route path="/dashboard/settings" element={<SettingsPage />} />
 

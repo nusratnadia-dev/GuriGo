@@ -78,7 +78,7 @@ export function AdminDashboardPage() {
     ? [
         { label: 'Total Users', value: data.stats.totalUsers, sub: `${data.stats.verifiedUsers} verified · ${data.stats.unverifiedUsers} unverified` },
         { label: 'Total Trips', value: data.stats.totalTrips, sub: `${data.stats.savedTrips} saved / draft` },
-        { label: 'Demo Bookings', value: data.stats.totalBookings, sub: 'Internal sample bookings' },
+        { label: 'Bookings', value: data.stats.totalBookings, sub: 'Travel bookings & payments' },
         { label: 'Destinations', value: data.stats.totalDestinations, sub: 'Active Bangladesh locations' },
         { label: 'Sample Transports', value: data.stats.totalTransportOptions, sub: 'Bus, Train & Air routes' },
         { label: 'Sample Hotels', value: data.stats.totalHotels, sub: 'Destination hotel catalog' },
@@ -94,7 +94,7 @@ export function AdminDashboardPage() {
               Platform Overview
             </h1>
             <p className="text-sm text-slate-600 mt-0.5">
-              Live database aggregates across users, trips, demo bookings, travel catalogs, and CMS records.
+              Live database aggregates across users, trips, bookings, travel catalogs, and CMS records.
             </p>
           </div>
           <Link
@@ -135,7 +135,7 @@ export function AdminDashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
                 <h2 className="text-sm font-bold text-slate-900">
-                  7-Day Activity Trend (Users, Trips, Demo Bookings)
+                  7-Day Activity Trend (Users, Trips, Bookings)
                 </h2>
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -166,7 +166,7 @@ export function AdminDashboardPage() {
                       <Tooltip />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
                       <Bar dataKey="tripCount" name="Trips" fill="#064E3B" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="bookingCount" name="Demo Bookings" fill="#10B981" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="bookingCount" name="Bookings" fill="#10B981" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -235,14 +235,14 @@ export function AdminDashboardPage() {
 
               <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-slate-900">Recent Demo Bookings</h2>
+                  <h2 className="text-sm font-bold text-slate-900">Recent Bookings</h2>
                   <Link to="/admin/bookings" className="text-xs font-semibold text-[#064E3B] hover:underline">
                     All Bookings
                   </Link>
                 </div>
                 <div className="divide-y divide-slate-100 text-xs">
                   {data.recentBookings.length === 0 ? (
-                    <p className="py-4 text-slate-500">No demo bookings yet.</p>
+                    <p className="py-4 text-slate-500">No bookings yet.</p>
                   ) : (
                     data.recentBookings.map((b) => (
                       <div key={b.id} className="py-2.5 flex items-center justify-between gap-2">

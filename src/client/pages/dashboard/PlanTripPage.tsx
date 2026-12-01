@@ -340,11 +340,11 @@ export function PlanTripPage() {
       }
 
       if (thenBook) {
-        const bookingRes = await apiRequest<{ booking: { id: number } }>('/api/user/bookings', {
+        const bookingRes = await apiRequest<{ booking: { id: number } }>('/api/payments/bookings', {
           method: 'POST',
           body: { tripId: savedTrip.id },
         });
-        navigate(`/dashboard/my-bookings/${bookingRes.booking.id}`);
+        navigate(`/dashboard/checkout/${bookingRes.booking.id}`);
       } else {
         setSuccessMsg('Travel plan saved to your My Trips list.');
         navigate(`/dashboard/my-trips/${savedTrip.id}`);
@@ -388,7 +388,7 @@ export function PlanTripPage() {
                 if (s.num > 1 && !validateStep1()) return;
                 setStep(s.num);
               }}
-              className={`py-2.5 px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`py-2.5 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors text-center leading-tight ${
                 step === s.num
                   ? 'bg-[#064E3B] text-white'
                   : step > s.num
@@ -632,7 +632,7 @@ export function PlanTripPage() {
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
                   Try switching your starting city (for example: {availableSources.join(', ')}) or clear the category filter.
                 </p>
-                <div className="flex justify-center gap-2 pt-1">
+                <div className="flex flex-wrap justify-center gap-2 pt-1">
                   {availableSources.map((src) => (
                     <button
                       key={src}
@@ -660,9 +660,9 @@ export function PlanTripPage() {
                           : 'border-slate-200 hover:border-slate-300 bg-white'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="space-y-1">
-                          <div className="text-xs font-semibold text-[#064E3B] flex items-center gap-1.5">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
+                        <div className="space-y-1 min-w-0">
+                          <div className="text-xs font-semibold text-[#064E3B] flex flex-wrap items-center gap-1.5">
                             {t.category === 'BUS' && <Bus className="w-3.5 h-3.5" />}
                             {t.category === 'TRAIN' && <Train className="w-3.5 h-3.5" />}
                             {t.category === 'AIRPLANE' && <Plane className="w-3.5 h-3.5" />}
@@ -676,7 +676,7 @@ export function PlanTripPage() {
                             <p className="text-xs text-slate-500 pt-1">{t.description}</p>
                           )}
                         </div>
-                        <div className="text-right shrink-0">
+                        <div className="text-left sm:text-right shrink-0">
                           <div className="font-mono text-lg font-bold text-slate-900 tabular-nums">
                             {formatBDT(t.estimatedPrice)}
                           </div>
@@ -889,56 +889,56 @@ export function PlanTripPage() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                 <div className="lg:col-span-7 space-y-4">
                   <dl className="divide-y divide-slate-100 text-sm">
-                    <div className="py-2.5 flex justify-between gap-4">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
                       <dt className="text-slate-500">Route</dt>
-                      <dd className="font-semibold text-slate-900 text-right">
+                      <dd className="font-semibold text-slate-900 sm:text-right break-words">
                         {sourceLocation} → {serverCalc.destinationName}
                       </dd>
                     </div>
-                    <div className="py-2.5 flex justify-between gap-4">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
                       <dt className="text-slate-500">Travel Dates</dt>
-                      <dd className="font-mono text-slate-900 tabular-nums text-right">
+                      <dd className="font-mono text-slate-900 tabular-nums sm:text-right">
                         {departureDate}
                         {tripType === 'ROUND_TRIP' && returnDate ? ` to ${returnDate}` : ' (One-Way)'}
                       </dd>
                     </div>
-                    <div className="py-2.5 flex justify-between gap-4">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
                       <dt className="text-slate-500">Travelers & Stay</dt>
-                      <dd className="font-medium text-slate-900 tabular-nums text-right">
+                      <dd className="font-medium text-slate-900 tabular-nums sm:text-right">
                         {serverCalc.budget.travelers} traveler{serverCalc.budget.travelers > 1 ? 's' : ''} ·{' '}
                         {serverCalc.budget.nights} night{serverCalc.budget.nights === 1 ? '' : 's'}
                       </dd>
                     </div>
-                    <div className="py-2.5 flex justify-between gap-4">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
                       <dt className="text-slate-500">Selected Sample Transport</dt>
-                      <dd className="font-medium text-slate-900 text-right">
+                      <dd className="font-medium text-slate-900 sm:text-right break-words">
                         {serverCalc.transportSummary || 'None selected'}
                       </dd>
                     </div>
-                    <div className="py-2.5 flex justify-between gap-4">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
                       <dt className="text-slate-500">Sample Ticket Price</dt>
-                      <dd className="font-mono text-slate-900 tabular-nums text-right">
+                      <dd className="font-mono text-slate-900 tabular-nums sm:text-right">
                         {formatBDT(serverCalc.budget.ticketPrice)} × {serverCalc.budget.travelers}
                         {serverCalc.budget.tripType === 'ROUND_TRIP' ? ' × 2 (round-trip)' : ' (one-way)'}
                       </dd>
                     </div>
-                    <div className="py-2.5 flex justify-between gap-4">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
                       <dt className="text-slate-500">Selected Sample Hotel</dt>
-                      <dd className="font-medium text-slate-900 text-right">
+                      <dd className="font-medium text-slate-900 sm:text-right break-words">
                         {serverCalc.hotelName || 'None selected'}
                       </dd>
                     </div>
-                    <div className="py-2.5 flex justify-between gap-4">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
                       <dt className="text-slate-500">Room Configuration</dt>
-                      <dd className="font-medium text-slate-900 text-right">
+                      <dd className="font-medium text-slate-900 sm:text-right break-words">
                         {serverCalc.roomSummary
                           ? `${serverCalc.budget.numRooms} × ${serverCalc.roomSummary}`
                           : 'No room selected'}
                       </dd>
                     </div>
-                    <div className="py-2.5 flex justify-between gap-4">
+                    <div className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-4">
                       <dt className="text-slate-500">Accommodation Formula</dt>
-                      <dd className="font-mono text-slate-900 tabular-nums text-right">
+                      <dd className="font-mono text-slate-900 tabular-nums sm:text-right">
                         {formatBDT(serverCalc.budget.roomPricePerNight)} × {serverCalc.budget.numRooms} room
                         {serverCalc.budget.numRooms === 1 ? '' : 's'} × {serverCalc.budget.nights} night
                         {serverCalc.budget.nights === 1 ? '' : 's'}
@@ -994,7 +994,7 @@ export function PlanTripPage() {
                       </div>
                     </div>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Food & restaurant expenses are excluded. Demo bookings create an internal sample reference only — no real reservation or payment occurs.
+                      Food &amp; restaurant expenses are excluded. Proceeding creates a booking summary where you can pay securely via bKash, Nagad, or Card.
                     </p>
                   </div>
 
@@ -1003,7 +1003,7 @@ export function PlanTripPage() {
                       type="button"
                       disabled={saving || bookingNow}
                       onClick={() => handleSaveTrip(false)}
-                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold text-[#064E3B] bg-white border border-[#064E3B] hover:bg-emerald-50 disabled:opacity-50"
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold text-[#064E3B] bg-white border border-[#064E3B] hover:bg-emerald-50 disabled:opacity-50 min-h-[44px]"
                     >
                       <Save className="w-4 h-4" />
                       <span>{saving ? 'Saving...' : editId ? 'Update Saved Trip' : 'Save Trip for Later'}</span>
@@ -1012,14 +1012,14 @@ export function PlanTripPage() {
                       type="button"
                       disabled={saving || bookingNow || !selectedTransportId || !selectedRoomTypeId}
                       onClick={() => handleSaveTrip(true)}
-                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#064E3B] hover:bg-[#065F46] disabled:opacity-50"
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#064E3B] hover:bg-[#065F46] disabled:opacity-50 min-h-[44px]"
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>{bookingNow ? 'Confirming Demo Booking...' : 'Continue to Demo Booking'}</span>
+                      <span>{bookingNow ? 'Preparing Booking...' : 'Continue to Booking'}</span>
                     </button>
                     {(!selectedTransportId || !selectedRoomTypeId) && (
                       <p className="text-[11px] text-amber-700 text-center">
-                        Select both a sample transport and a hotel room to enable Demo Booking.
+                        Select both a transport option and a hotel room to continue to booking.
                       </p>
                     )}
                   </div>

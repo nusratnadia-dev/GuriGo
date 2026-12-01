@@ -45,8 +45,33 @@ enum TripStatus {
 }
 
 enum BookingStatus {
+  PENDING_PAYMENT
   CONFIRMED
+  FAILED
   CANCELLED
+  EXPIRED
+}
+
+enum PaymentMethod {
+  BKASH
+  NAGAD
+  CARD
+}
+
+enum PaymentGatewayProvider {
+  SSLCOMMERZ
+  BKASH_DIRECT
+  NAGAD_DIRECT
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+  CANCELLED
+  EXPIRED
+  REFUNDED
 }
 
 enum CmsStatus {
@@ -67,6 +92,8 @@ model User {
   phone               String?               @db.VarChar(40)
   homeCity            String?               @map("home_city") @db.VarChar(100)
   bio                 String?               @db.Text
+  avatarUrl           String?               @map("avatar_url") @db.VarChar(512)
+  avatarStorageKey    String?               @map("avatar_storage_key") @db.VarChar(255)
   createdAt           DateTime              @default(now()) @map("created_at")
   updatedAt           DateTime              @updatedAt @map("updated_at")
   sessions            Session[]
@@ -74,6 +101,8 @@ model User {
   passwordResetTokens PasswordResetToken[]
   trips               Trip[]
   demoBookings        DemoBooking[]
+  profileImage        UserProfileImage?
+  paymentTransactions PaymentTransaction[]
 
   @@index([role])
   @@index([emailVerified])
@@ -248,33 +277,88 @@ model Trip {
 }
 
 model DemoBooking {
-  id               Int           @id @default(autoincrement())
-  bookingRef       String        @unique @map("booking_ref") @db.VarChar(40)
-  tripId           Int?          @map("trip_id")
-  userId           Int           @map("user_id")
-  sourceLocation   String        @map("source_location") @db.VarChar(120)
-  destinationId    Int           @map("destination_id")
-  destinationName  String        @map("destination_name") @db.VarChar(120)
-  departureDate    String        @map("departure_date") @db.VarChar(20)
-  returnDate       String?       @map("return_date") @db.VarChar(20)
-  tripType         TripType      @map("trip_type")
-  travelers        Int
-  nights           Int
-  transportSummary String        @map("transport_summary") @db.VarChar(255)
-  hotelSummary     String        @map("hotel_summary") @db.VarChar(255)
-  roomSummary      String        @map("room_summary") @db.VarChar(255)
-  numRooms         Int           @map("num_rooms")
-  transportCost    Decimal       @map("transport_cost") @db.Decimal(12, 2)
-  hotelCost        Decimal       @map("hotel_cost") @db.Decimal(12, 2)
-  totalCost        Decimal       @map("total_cost") @db.Decimal(12, 2)
-  costPerPerson    Decimal       @map("cost_per_person") @db.Decimal(12, 2)
-  status           BookingStatus @default(CONFIRMED)
-  createdAt        DateTime      @default(now()) @map("created_at")
-  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  trip             Trip?         @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  id                  Int                  @id @default(autoincrement())
+  bookingRef          String               @unique @map("booking_ref") @db.VarChar(40)
+  tripId              Int?                 @map("trip_id")
+  userId              Int                  @map("user_id")
+  sourceLocation      String               @map("source_location") @db.VarChar(120)
+  destinationId       Int                  @map("destination_id")
+  destinationName     String               @map("destination_name") @db.VarChar(120)
+  departureDate       String               @map("departure_date") @db.VarChar(20)
+  returnDate          String?              @map("return_date") @db.VarChar(20)
+  tripType            TripType             @map("trip_type")
+  travelers           Int
+  nights              Int
+  transportSummary    String               @map("transport_summary") @db.VarChar(255)
+  hotelSummary        String               @map("hotel_summary") @db.VarChar(255)
+  roomSummary         String               @map("room_summary") @db.VarChar(255)
+  numRooms            Int                  @map("num_rooms")
+  transportCost       Decimal              @map("transport_cost") @db.Decimal(12, 2)
+  hotelCost           Decimal              @map("hotel_cost") @db.Decimal(12, 2)
+  totalCost           Decimal              @map("total_cost") @db.Decimal(12, 2)
+  costPerPerson       Decimal              @map("cost_per_person") @db.Decimal(12, 2)
+  status              BookingStatus        @default(PENDING_PAYMENT)
+  paymentStatus       PaymentStatus        @default(PENDING) @map("payment_status")
+  paymentMethod       PaymentMethod?       @map("payment_method")
+  paidAmount          Decimal              @default(0.00) @map("paid_amount") @db.Decimal(12, 2)
+  currency            String               @default("BDT") @db.VarChar(10)
+  confirmedAt         DateTime?            @map("confirmed_at")
+  cancelledAt         DateTime?            @map("cancelled_at")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip                Trip?                @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  paymentTransactions PaymentTransaction[]
 
   @@index([userId])
+  @@index([paymentStatus])
   @@map("demo_bookings")
+}
+
+model UserProfileImage {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @unique @map("user_id")
+  storageKey String   @unique @map("storage_key") @db.VarChar(255)
+  mimeType   String   @map("mime_type") @db.VarChar(80)
+  sizeBytes  Int      @map("size_bytes")
+  imageData  Bytes    @map("image_data")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([storageKey])
+  @@map("user_profile_images")
+}
+
+model PaymentTransaction {
+  id                Int                    @id @default(autoincrement())
+  bookingId         Int                    @map("booking_id")
+  userId            Int                    @map("user_id")
+  tranId            String                 @unique @map("tran_id") @db.VarChar(80)
+  paymentMethod     PaymentMethod          @map("payment_method")
+  gatewayProvider   PaymentGatewayProvider @map("gateway_provider")
+  amount            Decimal                @db.Decimal(12, 2)
+  currency          String                 @default("BDT") @db.VarChar(10)
+  status            PaymentStatus          @default(PENDING)
+  gatewaySessionKey String?                @map("gateway_session_key") @db.VarChar(255)
+  gatewayValId      String?                @map("gateway_val_id") @db.VarChar(255)
+  gatewayTranId     String?                @map("gateway_tran_id") @db.VarChar(255)
+  cardType          String?                @map("card_type") @db.VarChar(100)
+  cardIssuer        String?                @map("card_issuer") @db.VarChar(120)
+  bankTranId        String?                @map("bank_tran_id") @db.VarChar(160)
+  failureReason     String?                @map("failure_reason") @db.VarChar(500)
+  rawCallbackJson   String?                @map("raw_callback_json") @db.LongText
+  verifiedAt        DateTime?              @map("verified_at")
+  expiresAt         DateTime?              @map("expires_at")
+  createdAt         DateTime               @default(now()) @map("created_at")
+  updatedAt         DateTime               @updatedAt @map("updated_at")
+  booking           DemoBooking            @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([userId])
+  @@index([status])
+  @@index([gatewayTranId])
+  @@map("payment_transactions")
 }
 
 model CmsPage {

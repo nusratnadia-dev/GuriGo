@@ -51,7 +51,7 @@ export function DashboardOverviewPage() {
               Welcome back, {user?.fullName}
             </h1>
             <p className="text-sm text-slate-600 mt-1">
-              Manage your Bangladesh domestic travel plans, compare BDT estimates, and view demo bookings.
+              Manage your Bangladesh domestic travel plans, compare BDT estimates, and track your bookings.
             </p>
           </div>
           <Link
@@ -99,7 +99,7 @@ export function DashboardOverviewPage() {
               </div>
               <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-2">
                 <div className="text-xs font-medium text-slate-500 flex items-center justify-between">
-                  <span>Demo Bookings</span>
+                  <span>Bookings</span>
                   <CalendarCheck className="w-4 h-4 text-[#059669]" />
                 </div>
                 <div className="font-mono text-3xl font-bold text-slate-900 tabular-nums">
@@ -166,7 +166,7 @@ export function DashboardOverviewPage() {
 
               <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-slate-900">Recent Demo Bookings</h2>
+                  <h2 className="text-base font-bold text-slate-900">Recent Bookings</h2>
                   <Link
                     to="/dashboard/my-bookings"
                     className="text-xs font-semibold text-[#064E3B] hover:underline"
@@ -177,9 +177,9 @@ export function DashboardOverviewPage() {
 
                 {!data?.recentBookings.length ? (
                   <div className="py-8 text-center space-y-2">
-                    <p className="text-sm text-slate-500">No demo bookings created yet.</p>
+                    <p className="text-sm text-slate-500">No bookings created yet.</p>
                     <p className="text-xs text-slate-400">
-                      Save a trip with sample transport and hotel rooms to generate a demo booking reference.
+                      Save a trip with transport and hotel rooms, then continue to booking and payment.
                     </p>
                   </div>
                 ) : (
@@ -198,7 +198,7 @@ export function DashboardOverviewPage() {
                             {b.sourceLocation} → {b.destinationName}
                           </div>
                           <div className="text-xs text-slate-500 mt-0.5">
-                            {b.departureDate} · {b.status} · Demo Only
+                            {b.departureDate} · {b.status.replace('_', ' ')} · {b.paymentStatus}
                           </div>
                         </div>
                         <div className="font-mono text-sm font-bold text-slate-900 tabular-nums shrink-0">

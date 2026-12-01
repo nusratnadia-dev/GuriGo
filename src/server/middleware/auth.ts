@@ -36,6 +36,8 @@ export interface DbUserRow {
   phone: string | null;
   home_city: string | null;
   bio: string | null;
+  avatar_url?: string | null;
+  avatar_storage_key?: string | null;
   created_at: string;
 }
 
@@ -79,6 +81,7 @@ export function toPublicUser(row: DbUserRow): PublicUser {
     phone: row.phone ?? null,
     homeCity: row.home_city ?? null,
     bio: row.bio ?? null,
+    avatarUrl: row.avatar_url ?? null,
     createdAt: String(row.created_at),
   };
 }

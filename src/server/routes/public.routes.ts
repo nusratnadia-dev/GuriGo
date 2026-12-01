@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '../db/client.ts';
 import { attachOptionalUser, type AuthRequest } from '../middleware/auth.ts';
 import { getPublicCache, setPublicCache } from '../services/cache.service.ts';
+import { getStoredAvatarByKey } from '../services/storage.service.ts';
 
 export const publicRouter = Router();
 
@@ -14,6 +15,24 @@ function parseJsonSafe<T>(value: string | null | undefined, fallback: T): T {
     return fallback;
   }
 }
+
+publicRouter.get('/avatars/:storageKey', async (req, res) => {
+  try {
+    const key = String(req.params.storageKey || '').trim();
+    const avatar = await getStoredAvatarByKey(key);
+    if (!avatar) {
+      return res.status(404).send('Not found');
+    }
+    res.setHeader('Content-Type', avatar.mimeType);
+    res.setHeader('Content-Length', String(avatar.imageData.length));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    return res.send(avatar.imageData);
+  } catch (error) {
+    console.error('Avatar serve error:', error);
+    return res.status(500).send('Unable to load image');
+  }
+});
 
 publicRouter.get('/site-config', async (_req, res) => {
   try {

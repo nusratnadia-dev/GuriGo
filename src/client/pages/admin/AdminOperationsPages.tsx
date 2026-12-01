@@ -302,9 +302,9 @@ export function AdminUserDetailPage() {
               </div>
 
               <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-                <h2 className="text-sm font-bold text-slate-900">Demo Booking History</h2>
+                <h2 className="text-sm font-bold text-slate-900">Booking History</h2>
                 {data.bookings.length === 0 ? (
-                  <p className="text-xs text-slate-500">No demo bookings recorded for this user.</p>
+                  <p className="text-xs text-slate-500">No bookings recorded for this user.</p>
                 ) : (
                   <div className="divide-y divide-slate-100 text-xs">
                     {data.bookings.map((b) => (
@@ -498,17 +498,13 @@ export function AdminBookingsPage() {
   }, [search, status]);
 
   return (
-    <AdminLayout title="Demo Bookings">
+    <AdminLayout title="Bookings">
       <div className="space-y-5">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Demo Bookings</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Bookings &amp; Payments</h1>
           <p className="text-sm text-slate-600 mt-0.5">
-            DEMO BOOKING — NOT A REAL RESERVATION. Review all internal sample booking references created by users.
+            Review traveler bookings, payment methods, payment verification states, and confirmation statuses.
           </p>
-        </div>
-
-        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
-          DEMO BOOKING — NOT A REAL RESERVATION.
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row gap-3 justify-between">
@@ -528,7 +524,9 @@ export function AdminBookingsPage() {
             className="px-3 py-2 text-xs font-medium border border-slate-200 rounded-lg bg-white"
           >
             <option value="ALL">All Statuses</option>
+            <option value="PENDING_PAYMENT">Pending Payment</option>
             <option value="CONFIRMED">Confirmed</option>
+            <option value="FAILED">Failed</option>
             <option value="CANCELLED">Cancelled</option>
           </select>
         </div>
@@ -539,25 +537,26 @@ export function AdminBookingsPage() {
               <tr>
                 <th className="py-3 px-4 font-semibold">Reference</th>
                 <th className="py-3 px-4 font-semibold">Traveler</th>
-                <th className="py-3 px-4 font-semibold">Route & Date</th>
+                <th className="py-3 px-4 font-semibold">Route &amp; Date</th>
+                <th className="py-3 px-4 font-semibold">Payment</th>
                 <th className="py-3 px-4 font-semibold">Status</th>
-                <th className="py-3 px-4 font-semibold text-right">Est. Total</th>
+                <th className="py-3 px-4 font-semibold text-right">Total</th>
                 <th className="py-3 px-4 font-semibold text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-xs text-slate-500">Loading demo bookings...</td>
+                  <td colSpan={7} className="py-8 text-center text-xs text-slate-500">Loading bookings...</td>
                 </tr>
               ) : bookings.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-xs text-slate-500">No demo bookings found.</td>
+                  <td colSpan={7} className="py-8 text-center text-xs text-slate-500">No bookings found.</td>
                 </tr>
               ) : (
                 bookings.map((b) => (
                   <tr key={b.id} className="hover:bg-slate-50/60">
-                    <td className="py-3 px-4 font-mono text-xs font-semibold text-[#064E3B]">{b.bookingRef}</td>
+                    <td className="py-3 px-4 font-mono text-xs font-semibold text-[#064E3B] whitespace-nowrap">{b.bookingRef}</td>
                     <td className="py-3 px-4 text-xs">
                       <div className="font-semibold text-slate-900">{b.userName}</div>
                       <div className="text-slate-500">{b.userEmail}</div>
@@ -566,11 +565,15 @@ export function AdminBookingsPage() {
                       <div className="font-medium text-slate-900">{b.sourceLocation} → {b.destinationName}</div>
                       <div className="font-mono text-slate-500 tabular-nums">{b.departureDate}</div>
                     </td>
-                    <td className="py-3 px-4 text-xs font-semibold">{b.status}</td>
-                    <td className="py-3 px-4 font-mono font-bold text-slate-900 text-right tabular-nums">
+                    <td className="py-3 px-4 text-xs whitespace-nowrap">
+                      <div className="font-semibold text-slate-800">{b.paymentStatus || 'PENDING'}</div>
+                      <div className="text-slate-500">{b.paymentMethod || '—'}</div>
+                    </td>
+                    <td className="py-3 px-4 text-xs font-semibold whitespace-nowrap">{b.status.replace('_', ' ')}</td>
+                    <td className="py-3 px-4 font-mono font-bold text-slate-900 text-right tabular-nums whitespace-nowrap">
                       {formatBDT(b.totalCost)}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => setSelected(b)}
@@ -588,9 +591,9 @@ export function AdminBookingsPage() {
 
         {selected && (
           <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900">
-                {selected.bookingRef} — DEMO BOOKING (NOT A REAL RESERVATION)
+                {selected.bookingRef} — {selected.status.replace('_', ' ')} ({selected.paymentStatus})
               </h2>
               <button type="button" onClick={() => setSelected(null)} className="text-xs text-slate-500">
                 Close
@@ -601,8 +604,8 @@ export function AdminBookingsPage() {
               <div><dt className="text-slate-500">Hotel</dt><dd className="font-semibold mt-0.5">{selected.hotelSummary}</dd></div>
               <div><dt className="text-slate-500">Room Config</dt><dd className="font-semibold mt-0.5">{selected.numRooms} × {selected.roomSummary} ({selected.nights}n)</dd></div>
               <div><dt className="text-slate-500">Travelers</dt><dd className="font-semibold mt-0.5">{selected.travelers} ({selected.tripType})</dd></div>
-              <div><dt className="text-slate-500">Transport / Hotel</dt><dd className="font-mono font-bold mt-0.5">{formatBDT(selected.transportCost)} / {formatBDT(selected.hotelCost)}</dd></div>
-              <div><dt className="text-slate-500">Total Estimated</dt><dd className="font-mono font-bold text-[#064E3B] mt-0.5">{formatBDT(selected.totalCost)}</dd></div>
+              <div><dt className="text-slate-500">Payment Method / Status</dt><dd className="font-semibold mt-0.5">{selected.paymentMethod || 'Not selected'} · {selected.paymentStatus}</dd></div>
+              <div><dt className="text-slate-500">Total Amount</dt><dd className="font-mono font-bold text-[#064E3B] mt-0.5">{formatBDT(selected.totalCost)}</dd></div>
             </dl>
           </div>
         )}
