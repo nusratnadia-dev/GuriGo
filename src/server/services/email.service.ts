@@ -18,9 +18,62 @@ function buildFromHeader(cfg: ResolvedSmtpTransportConfig): string {
 }
 
 function formatSafeSmtpError(err: unknown): string {
-  const msg = err instanceof Error ? err.message : String(err || 'Unknown SMTP error');
+  const msg = err instanceof Error ? err.message : String(err || 'Unknown email error');
   // Strip anything resembling auth secrets/tokens while keeping useful diagnostics
-  return msg.replace(/(auth|pass|password|token)=[^\s;]+/gi, '$1=[REDACTED]').slice(0, 320);
+  return msg.replace(/(auth|pass|password|token|api[-_]?key)=[^\s;]+/gi, '$1=[REDACTED]').slice(0, 320);
+}
+
+async function sendViaBrevoApi(params: {
+  cfg: ResolvedSmtpTransportConfig;
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<{ ok: true; messageId?: string } | { ok: false; error: string }> {
+  try {
+    const payload: Record<string, unknown> = {
+      sender: {
+        name: params.cfg.senderName.replace(/[\r\n"<>]/g, '').trim() || 'GhuriGo',
+        email: params.cfg.senderEmail,
+      },
+      to: [{ email: params.to }],
+      subject: params.subject,
+      htmlContent: params.html,
+      textContent: params.text,
+    };
+
+    if (params.cfg.replyToEmail) {
+      payload.replyTo = { email: params.cfg.replyToEmail };
+    }
+
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'api-key': params.cfg.password,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    const bodyText = await response.text();
+    let parsed: { messageId?: string; message?: string; code?: string } = {};
+    try {
+      parsed = bodyText ? JSON.parse(bodyText) : {};
+    } catch {
+      parsed = {};
+    }
+
+    if (response.ok) {
+      return { ok: true, messageId: parsed.messageId };
+    }
+
+    const detail = parsed.message || parsed.code || `HTTP ${response.status}`;
+    return { ok: false, error: formatSafeSmtpError(detail) };
+  } catch (err) {
+    return { ok: false, error: formatSafeSmtpError(err) };
+  }
 }
 
 function createNodemailerTransport(cfg: ResolvedSmtpTransportConfig) {
@@ -58,6 +111,28 @@ export async function sendTransactionalEmail(params: {
   }
 
   if (smtpConfig) {
+    if (smtpConfig.transport === 'brevo_api') {
+      const brevoRes = await sendViaBrevoApi({
+        cfg: smtpConfig,
+        to: params.to,
+        subject: params.subject,
+        text: params.text,
+        html: params.html,
+      });
+      if (brevoRes.ok) {
+        return {
+          delivered: true,
+          provider: smtpConfig.provider,
+          message: 'Email dispatched via Brevo HTTP API.',
+        };
+      }
+      return {
+        delivered: false,
+        provider: smtpConfig.provider,
+        message: `Brevo API delivery failed: ${brevoRes.error}`,
+      };
+    }
+
     try {
       const transporter = createNodemailerTransport(smtpConfig);
       await transporter.sendMail({
@@ -152,12 +227,59 @@ export async function verifyAndSendTestEmail(params: {
 
   if (!smtpConfig) {
     const msg =
-      'Incomplete SMTP configuration. Please provide SMTP host, port, username, password/app password, and sender email, then save before testing.';
+      'Incomplete email gateway configuration. Please provide your Brevo API key & sender email (or SMTP host, port, username, password, and sender email), then save before testing.';
     await recordEmailTestResult({ status: 'FAILED', message: msg, recipient: params.recipient });
     return {
       delivered: false,
       provider: 'unconfigured',
       message: msg,
+    };
+  }
+
+  if (smtpConfig.transport === 'brevo_api') {
+    const template = buildTestEmailTemplate({
+      appName: 'GhuriGo',
+      provider: smtpConfig.provider,
+      host: 'api.brevo.com/v3/smtp/email',
+      port: 443,
+      encryptionMethod: 'HTTPS_API',
+      testedBy: params.adminEmail,
+    });
+
+    const brevoRes = await sendViaBrevoApi({
+      cfg: smtpConfig,
+      to: params.recipient,
+      subject: template.subject,
+      text: template.text,
+      html: template.html,
+    });
+
+    if (brevoRes.ok) {
+      const successMsg = `Brevo HTTP API verified and test email sent to ${params.recipient}${
+        brevoRes.messageId ? ` (ID: ${brevoRes.messageId})` : ''
+      }.`;
+      await recordEmailTestResult({
+        status: 'SUCCESS',
+        message: successMsg,
+        recipient: params.recipient,
+      });
+      return {
+        delivered: true,
+        provider: smtpConfig.provider,
+        message: successMsg,
+      };
+    }
+
+    const failMsg = `Brevo API test failed: ${brevoRes.error}`;
+    await recordEmailTestResult({
+      status: 'FAILED',
+      message: failMsg,
+      recipient: params.recipient,
+    });
+    return {
+      delivered: false,
+      provider: smtpConfig.provider,
+      message: failMsg,
     };
   }
 
@@ -212,18 +334,23 @@ export async function isEmailGatewayConfiguredForProduction(): Promise<{
   ok: boolean;
   reason?: string;
 }> {
-  if (process.env.RESEND_API_KEY?.trim()) {
+  if (process.env.RESEND_API_KEY?.trim() || process.env.BREVO_API_KEY?.trim()) {
     return { ok: true };
   }
 
   const cfg = await resolveActiveSmtpConfig().catch(() => null);
-  if (cfg && cfg.host && cfg.username && cfg.password && cfg.senderEmail) {
+  if (
+    cfg &&
+    cfg.password &&
+    cfg.senderEmail &&
+    (cfg.transport === 'brevo_api' || (cfg.host && cfg.username))
+  ) {
     return { ok: true };
   }
 
   return {
     ok: false,
     reason:
-      'Production startup requires an active email gateway (enabled DB Email Gateway Settings or RESEND_API_KEY / SMTP_* in environment).',
+      'Production startup requires an active email gateway (enabled DB Email Gateway Settings or BREVO_API_KEY / RESEND_API_KEY / SMTP_* in environment).',
   };
 }

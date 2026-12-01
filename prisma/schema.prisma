@@ -383,6 +383,7 @@ enum EmailProvider {
   GMAIL_SMTP
   CUSTOM_SMTP
   SMTP_COMPATIBLE
+  BREVO_API
 }
 
 enum EmailEncryptionMethod {

@@ -280,7 +280,7 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
-export type EmailProvider = 'GMAIL_SMTP' | 'CUSTOM_SMTP' | 'SMTP_COMPATIBLE';
+export type EmailProvider = 'GMAIL_SMTP' | 'CUSTOM_SMTP' | 'SMTP_COMPATIBLE' | 'BREVO_API';
 export type EmailEncryptionMethod = 'NONE' | 'STARTTLS' | 'TLS_SSL';
 
 export interface EmailGatewaySettingsDTO {

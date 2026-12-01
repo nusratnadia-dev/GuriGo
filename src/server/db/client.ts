@@ -326,7 +326,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_logs(action_type);
 
 CREATE TABLE IF NOT EXISTS email_gateway_settings (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  provider TEXT NOT NULL DEFAULT 'GMAIL_SMTP' CHECK(provider IN ('GMAIL_SMTP','CUSTOM_SMTP','SMTP_COMPATIBLE')),
+  provider TEXT NOT NULL DEFAULT 'GMAIL_SMTP' CHECK(provider IN ('GMAIL_SMTP','CUSTOM_SMTP','SMTP_COMPATIBLE','BREVO_API')),
   is_enabled INTEGER NOT NULL DEFAULT 0,
   smtp_host TEXT NOT NULL DEFAULT 'smtp.gmail.com',
   smtp_port INTEGER NOT NULL DEFAULT 587,
@@ -456,6 +456,16 @@ class DatabaseManager implements SqlExecutor {
         await this.mysqlPool.query(`ALTER TABLE \`${c.table}\` ADD COLUMN \`${c.col}\` ${c.def}`);
       }
     }
+
+    const [providerColRows] = await this.mysqlPool.query<any[]>(
+      `SELECT COLUMN_TYPE AS columnType FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'email_gateway_settings' AND COLUMN_NAME = 'provider'`
+    );
+    const providerType = String(providerColRows[0]?.columnType || '');
+    if (providerType && !providerType.includes('BREVO_API')) {
+      await this.mysqlPool.query(
+        `ALTER TABLE \`email_gateway_settings\` MODIFY COLUMN \`provider\` ENUM('GMAIL_SMTP', 'CUSTOM_SMTP', 'SMTP_COMPATIBLE', 'BREVO_API') NOT NULL DEFAULT 'GMAIL_SMTP'`
+      );
+    }
   }
 
   private ensureSqliteColumns(): void {
@@ -470,6 +480,48 @@ class DatabaseManager implements SqlExecutor {
     }
     if (!names.has('max_attempts')) {
       this.sqliteDb.exec('ALTER TABLE verification_tokens ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 5');
+    }
+
+    const gatewaySchemaRow = this.sqliteDb
+      .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'email_gateway_settings'`)
+      .get() as { sql?: string } | undefined;
+    if (gatewaySchemaRow?.sql && !gatewaySchemaRow.sql.includes('BREVO_API')) {
+      this.sqliteDb.exec('BEGIN');
+      try {
+        this.sqliteDb.exec(`
+          CREATE TABLE email_gateway_settings_next (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            provider TEXT NOT NULL DEFAULT 'GMAIL_SMTP' CHECK(provider IN ('GMAIL_SMTP','CUSTOM_SMTP','SMTP_COMPATIBLE','BREVO_API')),
+            is_enabled INTEGER NOT NULL DEFAULT 0,
+            smtp_host TEXT NOT NULL DEFAULT 'smtp.gmail.com',
+            smtp_port INTEGER NOT NULL DEFAULT 587,
+            smtp_username TEXT NULL,
+            smtp_password_encrypted TEXT NULL,
+            encryption_method TEXT NOT NULL DEFAULT 'STARTTLS' CHECK(encryption_method IN ('NONE','STARTTLS','TLS_SSL')),
+            sender_email TEXT NOT NULL DEFAULT 'noreply@ghurigo.local',
+            sender_name TEXT NOT NULL DEFAULT 'GhuriGo',
+            reply_to_email TEXT NULL,
+            verification_enabled INTEGER NOT NULL DEFAULT 0,
+            verification_code_expiry_minutes INTEGER NOT NULL DEFAULT 15,
+            resend_cooldown_seconds INTEGER NOT NULL DEFAULT 60,
+            max_verification_attempts INTEGER NOT NULL DEFAULT 5,
+            test_email_address TEXT NULL,
+            last_test_status TEXT NULL CHECK(last_test_status IN ('SUCCESS','FAILED')),
+            last_test_message TEXT NULL,
+            last_tested_at TEXT NULL,
+            updated_by_email TEXT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+          );
+          INSERT INTO email_gateway_settings_next SELECT * FROM email_gateway_settings;
+          DROP TABLE email_gateway_settings;
+          ALTER TABLE email_gateway_settings_next RENAME TO email_gateway_settings;
+        `);
+        this.sqliteDb.exec('COMMIT');
+      } catch (err) {
+        this.sqliteDb.exec('ROLLBACK');
+        throw err;
+      }
     }
   }
 

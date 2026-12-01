@@ -42,7 +42,16 @@ const PROVIDER_OPTIONS: Array<{
   {
     value: 'SMTP_COMPATIBLE',
     label: 'Other SMTP-Compatible Provider',
-    helper: 'Works with Brevo, Mailgun, Postmark SMTP, Zoho Mail, Outlook/Office 365, or Amazon SES SMTP.',
+    helper: 'Works with Brevo SMTP, Mailgun, Postmark SMTP, Zoho Mail, Outlook/Office 365, or Amazon SES SMTP.',
+  },
+  {
+    value: 'BREVO_API',
+    label: 'Brevo HTTP API (Transactional v3)',
+    helper:
+      'Sends emails over HTTPS (port 443) via api.brevo.com — recommended on Railway and cloud hosts where outbound SMTP ports may be blocked. Create an API key in Brevo -> SMTP & API -> API Keys.',
+    defaultHost: 'api.brevo.com',
+    defaultPort: 443,
+    defaultEncryption: 'TLS_SSL',
   },
 ];
 
@@ -113,11 +122,24 @@ export function AdminEmailSettingsPage() {
   }, []);
 
   const handleProviderChange = (nextProvider: EmailProvider) => {
+    const prevProvider = provider;
     setProvider(nextProvider);
     const preset = PROVIDER_OPTIONS.find((p) => p.value === nextProvider);
-    if (preset?.defaultHost) setSmtpHost(preset.defaultHost);
-    if (preset?.defaultPort) setSmtpPort(preset.defaultPort);
-    if (preset?.defaultEncryption) setEncryptionMethod(preset.defaultEncryption);
+    if (preset?.defaultHost) {
+      setSmtpHost(preset.defaultHost);
+    } else if (prevProvider === 'BREVO_API' || prevProvider === 'GMAIL_SMTP') {
+      setSmtpHost('');
+    }
+    if (preset?.defaultPort) {
+      setSmtpPort(preset.defaultPort);
+    } else if (prevProvider === 'BREVO_API') {
+      setSmtpPort(587);
+    }
+    if (preset?.defaultEncryption) {
+      setEncryptionMethod(preset.defaultEncryption);
+    } else if (prevProvider === 'BREVO_API') {
+      setEncryptionMethod('STARTTLS');
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -276,7 +298,9 @@ export function AdminEmailSettingsPage() {
                     </span>
                   </div>
                   <div className="text-xs font-mono text-slate-500 truncate">
-                    {settings.smtpHost}:{settings.smtpPort} ({settings.encryptionMethod})
+                    {settings.provider === 'BREVO_API'
+                      ? 'HTTPS API · api.brevo.com (TLS 443)'
+                      : `${settings.smtpHost}:${settings.smtpPort} (${settings.encryptionMethod})`}
                   </div>
                 </div>
 
@@ -342,7 +366,7 @@ export function AdminEmailSettingsPage() {
               <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
                 <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                   <Mail className="w-4 h-4 text-[#064E3B]" />
-                  <h2 className="text-sm font-bold text-slate-900">Provider &amp; SMTP Transport</h2>
+                  <h2 className="text-sm font-bold text-slate-900">Provider &amp; Transport Configuration</h2>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -366,69 +390,89 @@ export function AdminEmailSettingsPage() {
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      SMTP Hostname
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={smtpHost}
-                      onChange={(e) => setSmtpHost(e.target.value)}
-                      placeholder="smtp.gmail.com"
-                      className="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        SMTP Port
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        min={1}
-                        max={65535}
-                        value={smtpPort}
-                        onChange={(e) => setSmtpPort(Number(e.target.value))}
-                        className="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
-                      />
+                  {provider === 'BREVO_API' ? (
+                    <div className="sm:col-span-2 rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[11px] font-semibold text-slate-600">Brevo Transactional API Endpoint</div>
+                        <div className="text-xs font-mono text-slate-900">
+                          https://api.brevo.com/v3/smtp/email
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        HTTPS · Port 443
+                      </span>
                     </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Encryption
-                      </label>
-                      <select
-                        value={encryptionMethod}
-                        onChange={(e) => setEncryptionMethod(e.target.value as EmailEncryptionMethod)}
-                        className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-                      >
-                        <option value="STARTTLS">STARTTLS (587)</option>
-                        <option value="TLS_SSL">TLS / SSL (465)</option>
-                        <option value="NONE">None (Unencrypted)</option>
-                      </select>
-                    </div>
-                  </div>
+                  ) : (
+                    <>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          SMTP Hostname
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={smtpHost}
+                          onChange={(e) => setSmtpHost(e.target.value)}
+                          placeholder="smtp.gmail.com"
+                          className="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                        />
+                      </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      SMTP Username
-                    </label>
-                    <input
-                      type="text"
-                      value={smtpUsername}
-                      onChange={(e) => setSmtpUsername(e.target.value)}
-                      placeholder="your-account@gmail.com"
-                      autoComplete="off"
-                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg"
-                    />
-                  </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            SMTP Port
+                          </label>
+                          <input
+                            type="number"
+                            required
+                            min={1}
+                            max={65535}
+                            value={smtpPort}
+                            onChange={(e) => setSmtpPort(Number(e.target.value))}
+                            className="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Encryption
+                          </label>
+                          <select
+                            value={encryptionMethod}
+                            onChange={(e) => setEncryptionMethod(e.target.value as EmailEncryptionMethod)}
+                            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                          >
+                            <option value="STARTTLS">STARTTLS (587)</option>
+                            <option value="TLS_SSL">TLS / SSL (465)</option>
+                            <option value="NONE">None (Unencrypted)</option>
+                          </select>
+                        </div>
+                      </div>
 
-                  <div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          SMTP Username
+                        </label>
+                        <input
+                          type="text"
+                          value={smtpUsername}
+                          onChange={(e) => setSmtpUsername(e.target.value)}
+                          placeholder="your-account@gmail.com"
+                          autoComplete="off"
+                          className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  <div className={provider === 'BREVO_API' ? 'sm:col-span-2' : ''}>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-xs font-semibold text-slate-700">
-                        {provider === 'GMAIL_SMTP' ? 'Gmail App Password' : 'SMTP Password'}
+                        {provider === 'BREVO_API'
+                          ? 'Brevo API Key'
+                          : provider === 'GMAIL_SMTP'
+                          ? 'Gmail App Password'
+                          : 'SMTP Password'}
                       </label>
                       <span
                         className={`text-[11px] font-medium flex items-center gap-1 ${
@@ -436,7 +480,11 @@ export function AdminEmailSettingsPage() {
                         }`}
                       >
                         <KeyRound className="w-3 h-3" />
-                        {settings.hasPassword ? 'Encrypted password saved' : 'Not configured'}
+                        {settings.hasPassword
+                          ? provider === 'BREVO_API'
+                            ? 'Encrypted API key saved'
+                            : 'Encrypted password saved'
+                          : 'Not configured'}
                       </span>
                     </div>
                     <input
@@ -446,10 +494,12 @@ export function AdminEmailSettingsPage() {
                       placeholder={
                         settings.hasPassword
                           ? '•••••••••••• (leave blank to preserve saved secret)'
+                          : provider === 'BREVO_API'
+                          ? 'xkeysib-...'
                           : 'Enter SMTP / App Password'
                       }
                       autoComplete="new-password"
-                      className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg"
+                      className="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-lg"
                     />
                     {settings.hasPassword && (
                       <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-slate-500">
@@ -458,7 +508,11 @@ export function AdminEmailSettingsPage() {
                           checked={clearSavedPassword}
                           onChange={(e) => setClearSavedPassword(e.target.checked)}
                         />
-                        <span>Clear saved encrypted password on save</span>
+                        <span>
+                          {provider === 'BREVO_API'
+                            ? 'Clear saved encrypted API key on save'
+                            : 'Clear saved encrypted password on save'}
+                        </span>
                       </label>
                     )}
                   </div>
@@ -586,9 +640,13 @@ export function AdminEmailSettingsPage() {
               {/* Live SMTP Verification & Test Email */}
               <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">SMTP Connectivity &amp; Test Email</h2>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    {provider === 'BREVO_API' ? 'Brevo HTTP API & Test Email' : 'SMTP Connectivity & Test Email'}
+                  </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Save your configuration above, then send a real test email. GhuriGo performs a live SMTP handshake before reporting delivery status.
+                    {provider === 'BREVO_API'
+                      ? 'Save your configuration above, then send a real test email via Brevo HTTP API v3 (https://api.brevo.com/v3/smtp/email).'
+                      : 'Save your configuration above, then send a real test email. GhuriGo performs a live SMTP handshake before reporting delivery status.'}
                   </p>
                 </div>
 
@@ -607,7 +665,9 @@ export function AdminEmailSettingsPage() {
                     className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg text-xs font-semibold text-white bg-[#064E3B] hover:bg-[#065F46] disabled:opacity-50 shrink-0"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{testing ? 'Testing SMTP...' : 'Send Test Email'}</span>
+                    <span>
+                      {testing ? (provider === 'BREVO_API' ? 'Sending via Brevo...' : 'Testing SMTP...') : 'Send Test Email'}
+                    </span>
                   </button>
                 </div>
 

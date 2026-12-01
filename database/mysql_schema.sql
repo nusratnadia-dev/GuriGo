@@ -328,7 +328,7 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
 -- 20. Dynamic Email Gateway Settings (Admin-Managed SMTP Configuration)
 CREATE TABLE IF NOT EXISTS `email_gateway_settings` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
-  `provider` ENUM('GMAIL_SMTP', 'CUSTOM_SMTP', 'SMTP_COMPATIBLE') NOT NULL DEFAULT 'GMAIL_SMTP',
+  `provider` ENUM('GMAIL_SMTP', 'CUSTOM_SMTP', 'SMTP_COMPATIBLE', 'BREVO_API') NOT NULL DEFAULT 'GMAIL_SMTP',
   `is_enabled` TINYINT(1) NOT NULL DEFAULT 0,
   `smtp_host` VARCHAR(191) NOT NULL DEFAULT 'smtp.gmail.com',
   `smtp_port` INT NOT NULL DEFAULT 587,

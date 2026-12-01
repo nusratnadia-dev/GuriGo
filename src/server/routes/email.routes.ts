@@ -12,7 +12,7 @@ export const emailSettingsRouter = Router();
 
 const updateEmailGatewaySchema = z
   .object({
-    provider: z.enum(['GMAIL_SMTP', 'CUSTOM_SMTP', 'SMTP_COMPATIBLE']),
+    provider: z.enum(['GMAIL_SMTP', 'CUSTOM_SMTP', 'SMTP_COMPATIBLE', 'BREVO_API']),
     isEnabled: z.boolean().default(false),
     smtpHost: z.string().trim().max(191),
     smtpPort: z.coerce.number().int().min(1).max(65535),
@@ -42,14 +42,14 @@ const updateEmailGatewaySchema = z
       .or(z.literal('')),
   })
   .superRefine((data, ctx) => {
-    if (data.provider !== 'GMAIL_SMTP' && !data.smtpHost.trim()) {
+    if (data.provider !== 'GMAIL_SMTP' && data.provider !== 'BREVO_API' && !data.smtpHost.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['smtpHost'],
         message: 'SMTP hostname is required for custom SMTP providers.',
       });
     }
-    if (data.isEnabled && !data.smtpUsername.trim()) {
+    if (data.isEnabled && data.provider !== 'BREVO_API' && !data.smtpUsername.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['smtpUsername'],
@@ -158,9 +158,15 @@ emailSettingsRouter.post('/test', requireAdmin('settings.manage'), async (req: A
 emailSettingsRouter.post('/enable', requireAdmin('settings.manage'), async (req: AuthRequest, res) => {
   try {
     const current = await getEmailGatewaySettingsDTO();
-    if (!current.smtpHost || !current.smtpUsername || !current.hasPassword) {
+    const isBrevoReady = current.provider === 'BREVO_API' && current.hasPassword && current.senderEmail;
+    const isSmtpReady =
+      current.provider !== 'BREVO_API' && current.smtpHost && current.smtpUsername && current.hasPassword;
+    if (!isBrevoReady && !isSmtpReady) {
       return res.status(400).json({
-        error: 'Configure and save SMTP host, username, and password before enabling the gateway.',
+        error:
+          current.provider === 'BREVO_API'
+            ? 'Configure and save your Brevo API key and sender email before enabling the gateway.'
+            : 'Configure and save SMTP host, username, and password before enabling the gateway.',
       });
     }
     const settings = await setEmailGatewayEnabled(true, req.user!.email);

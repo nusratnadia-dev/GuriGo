@@ -33,6 +33,7 @@ export interface DbEmailGatewayRow {
 }
 
 export interface ResolvedSmtpTransportConfig {
+  transport: 'smtp' | 'brevo_api';
   source: 'database' | 'env';
   provider: EmailProvider | 'ENV_SMTP';
   host: string;
@@ -75,6 +76,13 @@ export const EMAIL_PROVIDER_REGISTRY: Record<EmailProvider, ProviderPreset> = {
     defaultHost: '',
     defaultPort: 587,
     defaultEncryption: 'STARTTLS',
+  },
+  BREVO_API: {
+    provider: 'BREVO_API',
+    label: 'Brevo HTTP API (v3)',
+    defaultHost: 'api.brevo.com',
+    defaultPort: 443,
+    defaultEncryption: 'TLS_SSL',
   },
 };
 
@@ -162,10 +170,19 @@ export async function updateEmailGatewaySettings(
   const existing = await ensureEmailGatewayRow();
 
   const normalizedHost =
-    input.provider === 'GMAIL_SMTP' && !input.smtpHost.trim()
+    input.provider === 'BREVO_API'
+      ? EMAIL_PROVIDER_REGISTRY.BREVO_API.defaultHost
+      : input.provider === 'GMAIL_SMTP' && !input.smtpHost.trim()
       ? EMAIL_PROVIDER_REGISTRY.GMAIL_SMTP.defaultHost
       : input.smtpHost.trim();
-  const normalizedPort = Number(input.smtpPort || 587);
+  const normalizedPort =
+    input.provider === 'BREVO_API'
+      ? EMAIL_PROVIDER_REGISTRY.BREVO_API.defaultPort
+      : Number(input.smtpPort || 587);
+  const normalizedEncryption =
+    input.provider === 'BREVO_API'
+      ? EMAIL_PROVIDER_REGISTRY.BREVO_API.defaultEncryption
+      : input.encryptionMethod;
 
   let nextEncryptedPassword = existing.smtp_password_encrypted;
   if (input.clearSavedPassword) {
@@ -200,7 +217,7 @@ export async function updateEmailGatewaySettings(
       normalizedPort,
       input.smtpUsername.trim() || null,
       nextEncryptedPassword,
-      input.encryptionMethod,
+      input.encryptionMethod === normalizedEncryption ? input.encryptionMethod : normalizedEncryption,
       input.senderEmail.trim(),
       input.senderName.trim() || 'GhuriGo',
       input.replyToEmail?.trim() || null,
@@ -249,9 +266,28 @@ export async function recordEmailTestResult(params: {
   );
 }
 
+function parseSenderFromHeader(rawFrom: string | undefined): {
+  senderEmail: string;
+  senderName: string;
+} {
+  const fallback = { senderEmail: 'noreply@ghurigo.local', senderName: 'GhuriGo' };
+  const trimmed = rawFrom?.trim();
+  if (!trimmed) return fallback;
+
+  const angleMatch = trimmed.match(/^(.*)<([^<>@\s]+@[^<>@\s]+)>$/);
+  if (angleMatch) {
+    const cleanName = angleMatch[1].replace(/["']/g, '').trim() || 'GhuriGo';
+    return { senderName: cleanName, senderEmail: angleMatch[2].trim() };
+  }
+  if (trimmed.includes('@')) {
+    return { senderName: 'GhuriGo', senderEmail: trimmed };
+  }
+  return fallback;
+}
+
 /**
- * Resolves active SMTP transport configuration from DB first (when enabled and populated),
- * falling back to environment SMTP_* only if DB gateway is not configured/enabled.
+ * Resolves active email transport configuration from DB first (when enabled and populated),
+ * falling back to environment BREVO_API_KEY or SMTP_* only if DB gateway is not configured/enabled.
  * Pass requireDbGateway = true for admin test-email verification.
  */
 export async function resolveActiveSmtpConfig(options?: {
@@ -260,9 +296,28 @@ export async function resolveActiveSmtpConfig(options?: {
   const row = await ensureEmailGatewayRow();
 
   if (row.is_enabled || options?.requireDbGateway) {
-    if (row.smtp_host && row.smtp_username && row.smtp_password_encrypted) {
+    if (row.provider === 'BREVO_API') {
+      if (row.smtp_password_encrypted && row.sender_email) {
+        const apiKey = decryptSecret(row.smtp_password_encrypted);
+        return {
+          transport: 'brevo_api',
+          source: 'database',
+          provider: 'BREVO_API',
+          host: 'api.brevo.com',
+          port: 443,
+          secure: true,
+          requireTLS: false,
+          username: row.smtp_username || 'brevo-api',
+          password: apiKey,
+          senderEmail: row.sender_email,
+          senderName: row.sender_name || 'GhuriGo',
+          replyToEmail: row.reply_to_email || null,
+        };
+      }
+    } else if (row.smtp_host && row.smtp_username && row.smtp_password_encrypted) {
       const password = decryptSecret(row.smtp_password_encrypted);
       return {
+        transport: 'smtp',
         source: 'database',
         provider: row.provider,
         host: row.smtp_host,
@@ -282,11 +337,31 @@ export async function resolveActiveSmtpConfig(options?: {
     }
   }
 
+  // Fallback to environment Brevo API key if DB gateway is disabled/unconfigured
+  if (!row.is_enabled && process.env.BREVO_API_KEY?.trim()) {
+    const parsedFrom = parseSenderFromHeader(process.env.EMAIL_FROM);
+    return {
+      transport: 'brevo_api',
+      source: 'env',
+      provider: 'BREVO_API',
+      host: 'api.brevo.com',
+      port: 443,
+      secure: true,
+      requireTLS: false,
+      username: 'brevo-api',
+      password: process.env.BREVO_API_KEY.trim(),
+      senderEmail: process.env.BREVO_SENDER_EMAIL?.trim() || parsedFrom.senderEmail,
+      senderName: parsedFrom.senderName,
+      replyToEmail: null,
+    };
+  }
+
   // Fallback to environment SMTP variables only if DB gateway is disabled/unconfigured
   if (!row.is_enabled && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD) {
     const port = Number(process.env.SMTP_PORT || 587);
     const secure = process.env.SMTP_SECURE === 'true' || port === 465;
     return {
+      transport: 'smtp',
       source: 'env',
       provider: 'ENV_SMTP',
       host: process.env.SMTP_HOST,
