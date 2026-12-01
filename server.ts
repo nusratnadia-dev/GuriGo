@@ -89,9 +89,17 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[GhuriGo] Monolithic server listening on http://0.0.0.0:${PORT} (DB driver: ${db.driver})`);
-  });
+  const HOST = process.env.HOST?.trim();
+  const displayHost = HOST && HOST !== '0.0.0.0' ? HOST : 'localhost';
+  const onListen = () => {
+    console.log(`[GhuriGo] Monolithic server listening on http://${displayHost}:${PORT} (DB driver: ${db.driver})`);
+  };
+
+  if (HOST) {
+    app.listen(PORT, HOST, onListen);
+  } else {
+    app.listen(PORT, onListen);
+  }
 }
 
 startServer().catch((err) => {
