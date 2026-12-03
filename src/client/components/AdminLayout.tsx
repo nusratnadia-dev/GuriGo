@@ -60,9 +60,17 @@ export function AdminLayout({
   title: string;
   children: React.ReactNode;
 }) {
-  const { user, logout, hasAdminPermission } = useAuth();
+  const { user, authLoading, logout, hasAdminPermission } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F4F7F5] text-slate-600 text-sm">
+        Loading Admin Console...
+      </div>
+    );
+  }
 
   if (!user) {
     return <Navigate to="/admin" replace />;

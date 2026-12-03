@@ -33,7 +33,9 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirect = searchParams.get('redirect') || '/dashboard';
+  const rawRedirect = searchParams.get('redirect');
+  const safeRedirect =
+    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : null;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -49,9 +51,9 @@ export function LoginPage() {
       if (emailVerificationRequired && !loggedIn.emailVerified) {
         navigate('/verify-email');
       } else if (loggedIn.role === 'ADMIN' || loggedIn.role === 'SUPER_ADMIN') {
-        navigate(redirect.startsWith('/admin') ? redirect : '/admin/dashboard');
+        navigate(safeRedirect?.startsWith('/admin') ? safeRedirect : '/admin/dashboard');
       } else {
-        navigate(redirect.startsWith('/') ? redirect : '/dashboard');
+        navigate(safeRedirect || '/');
       }
     } catch (err: any) {
       setError(err?.message || 'Sign in failed.');
@@ -147,7 +149,7 @@ export function RegisterPage() {
       if (res.emailVerificationRequired) {
         navigate('/verify-email');
       } else {
-        navigate('/dashboard');
+        navigate('/');
       }
     } catch (err: any) {
       setError(err?.message || 'Registration failed.');
@@ -335,23 +337,30 @@ export function VerifyEmailPage() {
           </div>
           <button
             type="button"
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate('/')}
             className="w-full py-2.5 rounded-lg text-sm font-semibold text-white bg-[#064E3B] hover:bg-[#065F46]"
           >
-            Continue to Traveler Dashboard
+            Continue to Homepage
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="w-full py-2.5 rounded-lg text-sm font-semibold text-[#064E3B] border border-slate-200 hover:bg-slate-50"
+          >
+            Open Traveler Dashboard
           </button>
         </div>
       ) : !emailVerificationRequired && !tokenFromUrl ? (
         <div className="space-y-4">
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-700">
-            Email verification is disabled in local development (<code className="font-mono text-xs">EMAIL_VERIFICATION_ENABLED=false</code>). You can access your dashboard directly without entering a verification code.
+            Email verification is disabled in local development (<code className="font-mono text-xs">EMAIL_VERIFICATION_ENABLED=false</code>). You can continue directly without entering a verification code.
           </div>
           <button
             type="button"
-            onClick={() => navigate('/dashboard')}
+            onClick={() => navigate('/')}
             className="w-full py-2.5 rounded-lg text-sm font-semibold text-white bg-[#064E3B] hover:bg-[#065F46]"
           >
-            Go to Traveler Dashboard
+            Continue to Homepage
           </button>
         </div>
       ) : (

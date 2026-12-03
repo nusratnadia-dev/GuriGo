@@ -110,6 +110,54 @@ export function DashboardOverviewPage() {
 
             {/* Recent & Upcoming Trips */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <section className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-bold text-slate-900">Upcoming Trips</h2>
+                  <Link
+                    to="/dashboard/my-trips"
+                    className="text-xs font-semibold text-[#064E3B] hover:underline"
+                  >
+                    My Trips
+                  </Link>
+                </div>
+
+                {!data?.upcomingTrips.length ? (
+                  <div className="py-6 text-center space-y-2">
+                    <p className="text-sm text-slate-500">No upcoming departure dates scheduled.</p>
+                    <Link
+                      to="/dashboard/plan-trip"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#064E3B] hover:underline"
+                    >
+                      <span>Plan an upcoming trip</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {data.upcomingTrips.map((trip) => (
+                      <Link
+                        key={trip.id}
+                        to={`/dashboard/my-trips/${trip.id}`}
+                        className="py-3 flex items-center justify-between gap-4 hover:bg-slate-50/70 -mx-2 px-2 rounded-lg transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-slate-900 truncate">
+                            {trip.sourceLocation} → {trip.destinationName}
+                          </div>
+                          <div className="text-xs text-slate-500 tabular-nums mt-0.5">
+                            Departs {trip.departureDate} · {trip.travelers} traveler
+                            {trip.travelers > 1 ? 's' : ''} · {trip.status}
+                          </div>
+                        </div>
+                        <div className="font-mono text-sm font-bold text-slate-900 tabular-nums shrink-0">
+                          {formatBDT(trip.totalBudget)}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </section>
+
               <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-base font-bold text-slate-900">Recent Trips</h2>

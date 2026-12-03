@@ -31,10 +31,18 @@ export function DashboardLayout({
   title: string;
   children: React.ReactNode;
 }) {
-  const { user, emailVerificationRequired, logout } = useAuth();
+  const { user, authLoading, emailVerificationRequired, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAF9] text-slate-600 text-sm">
+        Restoring your session...
+      </div>
+    );
+  }
 
   if (!user) {
     return <Navigate to={`/login?redirect=${encodeURIComponent(location.pathname)}`} replace />;

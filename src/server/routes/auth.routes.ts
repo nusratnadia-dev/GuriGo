@@ -7,10 +7,12 @@ import { ALL_ADMIN_PERMISSIONS } from '../../shared/types.ts';
 import { db } from '../db/client.ts';
 import {
   checkRateLimit,
+  clearSessionCookie,
   generateSecureToken,
   hashToken,
   parseSqlDateTime,
   requireAuth,
+  setSessionCookie,
   toPublicUser,
   toSqlDateTime,
   type AuthRequest,
@@ -215,6 +217,7 @@ authRouter.post('/claim-super-admin', async (req, res) => {
       result.insertId,
     ]);
     const token = await createSession(result.insertId);
+    setSessionCookie(req, res, token);
     return res.status(201).json({
       token,
       user: toPublicUser(created!),
@@ -254,6 +257,7 @@ authRouter.post('/register', async (req, res) => {
     const policy = await getVerificationPolicy();
     const created = await db.queryOne<DbUserRow>('SELECT * FROM users WHERE id = ?', [insertRes.insertId]);
     const token = await createSession(insertRes.insertId);
+    setSessionCookie(req, res, token);
 
     if (!policy.emailVerificationRequired) {
       return res.status(201).json({
@@ -487,6 +491,7 @@ authRouter.post('/login', async (req, res) => {
     }
 
     const [token, policy] = await Promise.all([createSession(user.id), getVerificationPolicy()]);
+    setSessionCookie(req, res, token);
     return res.json({
       token,
       user: toPublicUser(user),
@@ -498,14 +503,22 @@ authRouter.post('/login', async (req, res) => {
   }
 });
 
-authRouter.post('/logout', requireAuth, async (req: AuthRequest, res) => {
+authRouter.post('/logout', async (req: AuthRequest, res) => {
   try {
-    if (req.sessionTokenHash) {
-      await db.execute('DELETE FROM sessions WHERE token_hash = ?', [req.sessionTokenHash]);
+    const authHeader = req.headers.authorization;
+    let rawToken = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!rawToken && req.headers.cookie) {
+      const match = req.headers.cookie.match(/(?:^|;\s*)ghurigo_session=([^;]+)/);
+      if (match) rawToken = decodeURIComponent(match[1]);
     }
+    if (rawToken) {
+      await db.execute('DELETE FROM sessions WHERE token_hash = ?', [hashToken(rawToken)]);
+    }
+    clearSessionCookie(req, res);
     return res.json({ success: true });
   } catch (error) {
     console.error('Logout error:', error);
+    clearSessionCookie(req, res);
     return res.status(500).json({ error: 'Logout failed.' });
   }
 });

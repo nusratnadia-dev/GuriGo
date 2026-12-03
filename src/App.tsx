@@ -125,9 +125,17 @@ export default function App() {
             {/* Authentication Routes */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/signup" element={<Navigate to="/register" replace />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+            {/* Convenience Aliases (reuse existing pages without duplicating components) */}
+            <Route path="/plan-trip" element={<Navigate to="/dashboard/plan-trip" replace />} />
+            <Route path="/my-trips" element={<Navigate to="/dashboard/my-trips" replace />} />
+            <Route path="/my-bookings" element={<Navigate to="/dashboard/my-bookings" replace />} />
+            <Route path="/profile" element={<Navigate to="/dashboard/profile" replace />} />
+            <Route path="/settings" element={<Navigate to="/dashboard/settings" replace />} />
 
             {/* Authenticated User Dashboard Routes */}
             <Route path="/dashboard" element={<DashboardOverviewPage />} />

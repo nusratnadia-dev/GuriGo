@@ -1,14 +1,17 @@
-import { Menu, X } from 'lucide-react';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useSiteConfig } from '../context/SiteConfigContext.tsx';
 import { sanitizeHref } from '../lib/api.ts';
+import { UserAvatar } from './UserAvatar.tsx';
+import { UserProfileSidebar } from './UserProfileSidebar.tsx';
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, authLoading } = useAuth();
   const { settings, footer, navigation } = useSiteConfig();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileSidebarOpen, setProfileSidebarOpen] = useState(false);
 
   const siteName = settings?.siteName || 'GhuriGo';
   const topNav =
@@ -66,19 +69,52 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="flex items-center gap-3 shrink-0">
-            <Link
-              to={primaryActionPath}
-              className="hidden sm:inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#064E3B] hover:bg-[#065F46] transition-colors whitespace-nowrap shrink-0"
-            >
-              {primaryActionLabel}
-            </Link>
+          {/* Zone 3: Auth-Aware Account Trigger or Sign In / Sign Up */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {authLoading ? (
+              <div className="h-9 w-20 rounded-lg bg-slate-100 animate-pulse" aria-hidden="true" />
+            ) : user ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  setProfileSidebarOpen(true);
+                }}
+                aria-label="Open profile menu"
+                aria-expanded={profileSidebarOpen}
+                className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 transition-colors min-h-[40px]"
+              >
+                <UserAvatar
+                  src={user.role === 'USER' ? user.avatarUrl : null}
+                  name={user.fullName}
+                  size="sm"
+                />
+                <span className="hidden sm:inline text-sm font-semibold text-slate-800 max-w-[140px] truncate">
+                  {user.fullName}
+                </span>
+                <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+              </button>
+            ) : (
+              <div className="hidden sm:flex items-center gap-2.5">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center px-3.5 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:text-[#064E3B] hover:bg-slate-100 transition-colors whitespace-nowrap"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/register"
+                  className="inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#064E3B] hover:bg-[#065F46] transition-colors whitespace-nowrap shrink-0"
+                >
+                  Sign Up
+                </Link>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
-              className="md:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
+              className="md:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100 min-h-[40px] min-w-[40px] flex items-center justify-center"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -99,26 +135,53 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
             <div className="pt-2 border-t border-slate-100 flex flex-wrap gap-3">
-              <Link
-                to={primaryActionPath}
-                onClick={() => setMobileOpen(false)}
-                className="flex-1 text-center px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#064E3B]"
-              >
-                {primaryActionLabel}
-              </Link>
-              {!user && (
-                <Link
-                  to="/register"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex-1 text-center px-4 py-2.5 rounded-lg text-sm font-semibold text-[#064E3B] border border-slate-200"
-                >
-                  Register
-                </Link>
+              {user ? (
+                <>
+                  <Link
+                    to={primaryActionPath}
+                    onClick={() => setMobileOpen(false)}
+                    className="flex-1 text-center px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#064E3B]"
+                  >
+                    {primaryActionLabel}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      setProfileSidebarOpen(true);
+                    }}
+                    className="flex-1 text-center px-4 py-2.5 rounded-lg text-sm font-semibold text-[#064E3B] border border-slate-200"
+                  >
+                    Account Menu
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex-1 text-center px-4 py-2.5 rounded-lg text-sm font-semibold text-[#064E3B] border border-slate-200"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    to="/register"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex-1 text-center px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-[#064E3B]"
+                  >
+                    Sign Up
+                  </Link>
+                </>
               )}
             </div>
           </div>
         )}
       </header>
+
+      <UserProfileSidebar
+        open={profileSidebarOpen}
+        onClose={() => setProfileSidebarOpen(false)}
+      />
 
       <main className="flex-1">{children}</main>
 

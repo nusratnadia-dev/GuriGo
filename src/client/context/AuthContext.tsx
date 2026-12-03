@@ -4,6 +4,7 @@ import { apiRequest, setAuthToken } from '../lib/api.ts';
 
 interface AuthContextValue {
   user: PublicUser | null;
+  authLoading: boolean;
   emailVerificationRequired: boolean;
   login: (
     email: string,
@@ -34,14 +35,53 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [emailVerificationRequired, setEmailVerificationRequired] = useState<boolean>(false);
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const data = await apiRequest<{ user: PublicUser; emailVerificationRequired?: boolean }>(
+        '/api/auth/me'
+      );
+      setUser(data.user);
+      if (typeof data.emailVerificationRequired === 'boolean') {
+        setEmailVerificationRequired(data.emailVerificationRequired);
+      }
+      return data.user;
+    } catch {
+      setAuthToken(null);
+      setUser(null);
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
-    apiRequest<EmailVerificationPolicy>('/api/auth/policy')
-      .then((p) => {
-        setEmailVerificationRequired(Boolean(p.emailVerificationRequired));
-      })
-      .catch(() => {});
+    let active = true;
+    Promise.all([
+      apiRequest<EmailVerificationPolicy>('/api/auth/policy')
+        .then((p) => {
+          if (active) setEmailVerificationRequired(Boolean(p.emailVerificationRequired));
+        })
+        .catch(() => {}),
+      apiRequest<{ user: PublicUser; emailVerificationRequired?: boolean }>('/api/auth/me')
+        .then((data) => {
+          if (!active) return;
+          setUser(data.user);
+          if (typeof data.emailVerificationRequired === 'boolean') {
+            setEmailVerificationRequired(data.emailVerificationRequired);
+          }
+        })
+        .catch(() => {
+          if (!active) return;
+          setAuthToken(null);
+          setUser(null);
+        }),
+    ]).finally(() => {
+      if (active) setAuthLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -115,21 +155,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
-  const refreshUser = useCallback(async () => {
-    try {
-      const data = await apiRequest<{ user: PublicUser; emailVerificationRequired?: boolean }>(
-        '/api/auth/me'
-      );
-      setUser(data.user);
-      if (typeof data.emailVerificationRequired === 'boolean') {
-        setEmailVerificationRequired(data.emailVerificationRequired);
-      }
-      return data.user;
-    } catch {
-      return null;
-    }
-  }, []);
-
   const hasAdminPermission = useCallback(
     (perm: AdminPermission) => {
       if (!user) return false;
@@ -144,6 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
+        authLoading,
         emailVerificationRequired,
         login,
         register,

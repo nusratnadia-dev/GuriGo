@@ -294,6 +294,54 @@ async function runTests() {
     assert.equal(checked.status, 'PENDING_PAYMENT');
     assert.equal(checked.paymentStatus, 'PENDING');
 
+    // 4. HttpOnly Session Cookie Persistence (Refresh / Logout / Expiration)
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'traveler1@example.com',
+        password: 'Password123',
+      }),
+    });
+    assert.equal(loginRes.status, 200);
+    const setCookieHeader = loginRes.headers.get('set-cookie') || '';
+    assert.ok(setCookieHeader.includes('ghurigo_session='), 'Login must issue ghurigo_session cookie');
+    assert.ok(setCookieHeader.includes('HttpOnly'), 'Session cookie must be HttpOnly');
+    assert.ok(setCookieHeader.includes('SameSite=Lax'), 'Session cookie must include SameSite=Lax');
+
+    const cookiePair = setCookieHeader.split(';')[0];
+
+    // Simulate page refresh: restore /api/auth/me and /api/user/dashboard via cookie only (no Bearer header)
+    const meWithCookie = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(meWithCookie.status, 200);
+    const meBody = (await meWithCookie.json()) as any;
+    assert.equal(meBody.user.email, 'traveler1@example.com');
+
+    const dashWithCookie = await fetch(`${baseUrl}/api/user/dashboard`, {
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(dashWithCookie.status, 200);
+    const dashBody = (await dashWithCookie.json()) as any;
+    assert.equal(dashBody.stats.totalTrips, 1);
+    assert.equal(dashBody.stats.totalBookings, 1);
+
+    // Logout revokes session and clears cookie
+    const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(logoutRes.status, 200);
+    const clearedCookie = logoutRes.headers.get('set-cookie') || '';
+    assert.ok(clearedCookie.includes('Max-Age=0'), 'Logout must expire ghurigo_session cookie');
+
+    // Old cookie can no longer authenticate after logout
+    const meAfterLogout = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(meAfterLogout.status, 401);
+
     console.log('All GhuriGo Avatar, Booking & Payment Security tests passed!');
   } finally {
     server.close();
